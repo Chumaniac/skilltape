@@ -1074,3 +1074,29 @@ async fn receipt_library_labels_bounded_metadata_and_ignores_unsafe_entries() {
     assert_eq!(body["items"][1]["skill_hash"], "b".repeat(64));
     assert_eq!(fs::read(receipts.join("run-a.json")).unwrap(), data);
 }
+
+#[tokio::test]
+async fn replay_admission_is_released_when_buffered_responses_drop() {
+    let (_temp, root) = fixture();
+    let app = router(ConsoleReadModel::new(&root).unwrap());
+    let replay = || {
+        app.clone().oneshot(
+            Request::builder()
+                .uri("/api/v1/runs/run-a/events")
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    let mut unread = Vec::new();
+    for _ in 0..8 {
+        let response = replay().await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        unread.push(response);
+    }
+    assert_eq!(
+        replay().await.unwrap().status(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    drop(unread);
+    assert_eq!(replay().await.unwrap().status(), StatusCode::OK);
+}

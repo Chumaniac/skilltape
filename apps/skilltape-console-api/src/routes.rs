@@ -143,6 +143,8 @@ struct AppState {
     model: ConsoleReadModel,
     static_root: Option<PathBuf>,
     inspections: Arc<tokio::sync::Semaphore>,
+    replays: Arc<tokio::sync::Semaphore>,
+    replay_waiters: Arc<tokio::sync::Semaphore>,
 }
 
 pub fn router_with_static(model: ConsoleReadModel, static_root: Option<PathBuf>) -> Router {
@@ -182,6 +184,8 @@ pub fn router_with_static(model: ConsoleReadModel, static_root: Option<PathBuf>)
             model,
             static_root,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         })
 }
 
@@ -425,30 +429,56 @@ async fn run_events(
     headers: HeaderMap,
 ) -> Result<Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
     let last_event_id = parse_last_event_id(&headers)?;
-    let events = state.model.run_events(&run_id, last_event_id)?;
-    let last_sequence = state.model.last_run_sequence(&run_id)?;
-    let mut output = Vec::with_capacity(events.len() + 1);
-    for event in events {
-        let data = serde_json::to_string(&event.document).map_err(|_| ApiError::Internal)?;
-        output.push(Ok(Event::default()
-            .id(event.sequence.to_string())
-            .event("run")
-            .data(data)));
-    }
+    // Queue short bursts separately from the eight buffered responses and two disk jobs.
+    let busy = || ApiError::Unavailable {
+        code: "inspection_busy",
+        message: "Replay capacity reached. Retry after active inspections finish.",
+    };
+    let waiter = state
+        .replay_waiters
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| busy())?;
+    let (admission, permit) = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+        let admission = state.replays.clone().acquire_owned().await?;
+        let permit = state.inspections.clone().acquire_owned().await?;
+        Ok::<_, tokio::sync::AcquireError>((admission, permit))
+    })
+    .await
+    .map_err(|_| busy())?
+    .map_err(|_| ApiError::Internal)?;
+    drop(waiter);
+    let ((output, admission), _permit) = inspect(permit, move || {
+        let mut output = Vec::new();
+        let last_sequence = state
+            .model
+            .visit_run_events(&run_id, last_event_id, |event| {
+                output.push(Ok(Event::default()
+                    .id(event.sequence.to_string())
+                    .event("run")
+                    .data(event.document.to_string())));
+            })?;
 
-    let terminal_sequence = last_sequence.map_or(0, |sequence| sequence.saturating_add(1));
-    if last_event_id.is_none_or(|last| last < terminal_sequence) {
-        let terminal = json!({
-            "schema": "skilltape.dev/run-events/v1",
-            "status": "complete",
-            "last_sequence": last_sequence,
-        });
-        output.push(Ok(Event::default()
-            .id(terminal_sequence.to_string())
-            .event("end")
-            .data(terminal.to_string())));
-    }
-    Ok(Sse::new(iter(output)))
+        let terminal_sequence = last_sequence.map_or(0, |sequence| sequence.saturating_add(1));
+        if last_event_id.is_none_or(|last| last < terminal_sequence) {
+            let terminal = json!({
+                "schema": "skilltape.dev/run-events/v1",
+                "status": "complete",
+                "last_sequence": last_sequence,
+            });
+            output.push(Ok(Event::default()
+                .id(terminal_sequence.to_string())
+                .event("end")
+                .data(terminal.to_string())));
+        }
+        Ok((output, admission))
+    })
+    .await?;
+    // Retain admission until the client drains or drops the buffered replay.
+    Ok(Sse::new(iter(output.into_iter().map(move |event| {
+        let _keep_slot = &admission;
+        event
+    }))))
 }
 
 async fn index(State(state): State<AppState>) -> Response {
@@ -563,6 +593,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
         let _first = inspection_permit(&state).unwrap();
         let _second = inspection_permit(&state).unwrap();
@@ -588,6 +620,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
         let first = inspection_permit(&state).unwrap();
         let second = inspection_permit(&state).unwrap();
@@ -610,6 +644,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
         let first = inspection_permit(&state).unwrap();
         let permit = inspection_permit(&state).unwrap();
