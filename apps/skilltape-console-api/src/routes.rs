@@ -122,7 +122,7 @@ impl IntoResponse for ApiError {
             ),
             Self::Unavailable { code, message } => (StatusCode::SERVICE_UNAVAILABLE, code, message),
         };
-        (
+        let mut response = (
             status,
             [(header::CONTENT_TYPE, "application/json")],
             Json(ErrorResponse {
@@ -130,7 +130,17 @@ impl IntoResponse for ApiError {
                 error: ErrorDetail { code, message },
             }),
         )
-            .into_response()
+            .into_response();
+        if code == "inspection_busy" {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, header::HeaderValue::from_static("1"));
+            response.headers_mut().insert(
+                header::CACHE_CONTROL,
+                header::HeaderValue::from_static("no-store"),
+            );
+        }
+        response
     }
 }
 

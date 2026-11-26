@@ -928,6 +928,7 @@ async fn package_discovery_refuses_oversized_directory_and_unsafe_metadata() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(response.headers().get("retry-after").is_none());
 }
 #[cfg(unix)]
 #[tokio::test]
@@ -1093,10 +1094,15 @@ async fn replay_admission_is_released_when_buffered_responses_drop() {
         assert_eq!(response.status(), StatusCode::OK);
         unread.push(response);
     }
+    let busy = replay().await.unwrap();
+    assert_eq!(busy.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(
-        replay().await.unwrap().status(),
-        StatusCode::SERVICE_UNAVAILABLE
+        busy.headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok()),
+        Some("1")
     );
+    assert_eq!(busy.headers()["cache-control"], "no-store");
     drop(unread);
     assert_eq!(replay().await.unwrap().status(), StatusCode::OK);
 }
