@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { apiBaseLabel, isSavedEvidenceId } from './api'
@@ -57,6 +57,21 @@ function readRoute(): RouteState {
 
 function App() {
   const [route, setRoute] = useState<RouteState>(readRoute)
+  const [navigationOpen, setNavigationOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
+  const navigation = useRef<HTMLElement>(null)
+  const focusNavigation = useRef(false)
+  useEffect(() => {
+    if (navigationOpen && focusNavigation.current) {
+      focusNavigation.current = false
+      const nav = navigation.current
+      const selected = nav?.querySelector<HTMLElement>('a[aria-current="page"]') ?? nav?.querySelector<HTMLElement>('nav a')
+      selected?.focus()
+    }
+  }, [navigationOpen])
+  function toggleNavigation() {
+    focusNavigation.current = !navigationOpen
+    setNavigationOpen(!navigationOpen)
+  }
   const skillQuery = route.skillId && isSavedEvidenceId(route.skillId) ? '?skill=' + encodeURIComponent(route.skillId) : ''
 
   useEffect(() => {
@@ -69,8 +84,8 @@ function App() {
     <><a className="skip-link" href="#main-content" onClick={event => {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
-    }}>跳转到内容</a><div className="app-shell">
-      <aside className="sidebar">
+    }}>跳转到内容</a><div className="app-shell" data-navigation={navigationOpen ? "open" : "collapsed"}>
+      <aside ref={navigation} className="sidebar" id="console-navigation" hidden={!navigationOpen}>
         <a className="brand" href="#timeline" translate="no" onClick={protectDraftNavigation}>
           <img src={mark} width="32" height="32" alt="" />
           <span>
@@ -103,6 +118,10 @@ function App() {
       <div className="main-shell">
         <header className="topbar">
           <div className="topbar-context">
+            <button className="nav-toggle" type="button" aria-controls="console-navigation" aria-expanded={navigationOpen}
+              aria-label={navigationOpen ? '收起导航' : '展开导航'} onClick={toggleNavigation}>
+              {navigationOpen ? '收起导航' : '展开导航'}
+            </button>
             <span className="topbar-kicker">本机证据</span>
             <span className="topbar-separator">/</span>
             <span>{pageLabel(route.page)}</span>

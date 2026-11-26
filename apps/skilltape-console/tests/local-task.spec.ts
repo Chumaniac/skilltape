@@ -193,3 +193,24 @@ test('the first-use path reveals invalid input and returns to the retained draft
   await page.getByRole('button', { name: '返回编辑清单', exact: true }).click();
   await expect(draft).toHaveValue('{not-json');
 });
+
+test("a full saved history retains every record and keeps the new result exportable", async ({ page }) => {
+  await page.goto("/#task");
+  await page.getByRole("button", { name: "计算差异", exact: true }).click();
+  const save = page.locator("[data-desktop-save]");
+  await save.click();
+  await expect(save).toBeDisabled();
+  const before = await page.evaluate(key => {
+    const history = JSON.parse(sessionStorage.getItem(key)!);
+    history.items = Array.from({length: 20}, (_, i) => ({ ...history.items[0], id: "retained-" + i }));
+    const raw = JSON.stringify(history);
+    sessionStorage.setItem(key, raw);
+    return raw;
+  }, key);
+  await page.reload();
+  await page.getByRole("button", { name: "计算差异", exact: true }).click();
+  await save.click();
+  await expect(page.getByText(/记录已满/)).toBeVisible();
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(before);
+  await expect(page.getByRole("button",{name:"导出结果",exact:true})).toBeEnabled();
+});

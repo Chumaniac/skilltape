@@ -62,6 +62,7 @@ export function LocalTaskPage() {
     [jsonMode, setJsonMode] = useState(false),
     [onlyDifferences, setOnlyDifferences] = useState(false),
     [result, setResult] = useState<Result | null>(null),
+    [savedCalculation, setSavedCalculation] = useState<Saved | null>(null),
     [message, setMessage] = useState(initial.error),
     [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false),
@@ -167,13 +168,19 @@ export function LocalTaskPage() {
     try {
       if (!result) return;
       if (initial.error) throw Error(initial.error);
+      const stored = latestHistory();
+      if (savedCalculation?.result === result && stored.some(row => row.id === savedCalculation.id)) return;
+      if (stored.length >= 20) {
+        setHistory(stored);
+        throw Error("已保存 20 条，记录已满。请先导出本次结果，或到保存记录中移除一条后再保存。");
+      }
       const record = {
         id: crypto.randomUUID(),
         at: new Date().toISOString(),
         input: JSON.parse(input) as Request,
         result,
       };
-      const next = [record, ...latestHistory()].slice(0, 20),
+      const next = [record, ...stored],
         raw = JSON.stringify({ version: 1, items: next });
       if (raw.length > 512000)
         throw Error(
@@ -181,6 +188,7 @@ export function LocalTaskPage() {
         );
       savedStorage().setItem(key, raw);
       setHistory(next);
+      setSavedCalculation(record);
       setUnsaved(false);
       setMessage(nativeWorkspace() ? "已保存到本应用。" : "已保存到本标签页，关闭前请导出。");
     } catch (e) {
@@ -192,6 +200,7 @@ export function LocalTaskPage() {
     }
   }
   const differenceCount = result?.rows.filter(row => row.difference !== 0).length ?? 0;
+  const alreadySaved = savedCalculation?.result === result && history.some(row => row.id === savedCalculation?.id);
   const visibleRows = result?.rows.filter(row => !onlyDifferences || row.difference !== 0) ?? [];
   return (
     <section className="page-section local-task-workspace" data-view={view}>
@@ -199,15 +208,11 @@ export function LocalTaskPage() {
         <div>
           <h1>核对数量</h1>
           <p className="page-description">
-            核对物品的应有数量与实收数量。可先填入示例，修改数量后查看差异。
+            逐项核对应有数量与实收数量，再保存或导出差异。
           </p>
         </div>
         <span className="task-mode-badge">本机计算</span>
       </header>
-      <section className="task-introduction" aria-label="SkillTape 用途与体验范围">
-        <p><strong>给本地工作流留一份可核对的记录。</strong>SkillTape 用于记录操作、重放流程并整理运行证据。这里先用一份收货清单，体验输入、结果和导出怎样对应起来。</p>
-        <dl><div><dt>适合什么时候用</dt><dd>收货、领料或交付前，需要把两份数量清单逐项对照。</dd></div><div><dt>准备与结果</dt><dd>准备应有与实收数量；得到差额、CSV 或 JSON。无需账号，内容留在本机。</dd></div></dl>
-      </section>
       <details className="task-start-guide">
         <summary>第一次使用：完成一份清单核对</summary>
         <ol>
@@ -219,7 +224,7 @@ export function LocalTaskPage() {
       </details>
       <nav className="task-stage-nav" aria-label="数量核对工作区">
         <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}><span>01</span> 编辑清单 <small>{jsonMode ? 'JSON' : formRows.length + ' 行'}</small></button>
-        <button type="button" aria-pressed={view === 'result'} aria-controls="task-result-panel" onClick={() => openView('result')}><span>02</span> 复核差异 <small>{result ? '待复核 ' + differenceCount : '待计算'}</small></button>
+        <button type="button" aria-pressed={view === 'result'} aria-controls="task-result-panel" onClick={() => openView('result')}><span>02</span> 复核差异 <small>{busy ? '计算中' : failed ? '请修正输入' : result ? (differenceCount ? differenceCount + ' 项待复核' : '无差异') : '待计算'}</small></button>
         <button type="button" aria-pressed={view === 'history'} aria-controls="task-history-panel" onClick={() => openView('history')}><span>03</span> 保存记录 <small>{history.length} / 20</small></button>
       </nav>
       <div className="task-workspace-stats" aria-label="当前计算概览">
@@ -431,8 +436,8 @@ export function LocalTaskPage() {
                   const csv = ['物品,应有数量,实收数量,差异', ...lines].join('\r\n') + '\r\n';
                   download(new Blob(['\uFEFF', csv], {type:'text/csv;charset=utf-8'}), onlyDifferences ? 'reconciliation-differences.csv' : 'reconciliation.csv');
                 }}>导出当前表格 CSV</button>
-                <button onClick={save} disabled={!!initial.error} data-desktop-save="calculation">
-                  {nativeWorkspace() ? "保存到本应用" : "保存到本标签页"}
+                <button onClick={save} disabled={!!initial.error || alreadySaved} data-desktop-save="calculation">
+                  {alreadySaved ? "已保存本次结果" : nativeWorkspace() ? "保存到本应用" : "保存到本标签页"}
                 </button>
                 <button
                   onClick={() => download(result, "reconciliation-result.json")}
@@ -481,6 +486,7 @@ export function LocalTaskPage() {
                     setFormRows(formRowsFor(item.input));
                     setJsonMode(false);
                     setResult(item.result);
+                    setSavedCalculation(item);
                     setFailed(false);
                     setUnsaved(false);
                     setMessage("已打开保存的本机计算。");
