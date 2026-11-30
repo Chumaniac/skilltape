@@ -374,7 +374,9 @@ export async function getTapeCoverage(id: string, signal?: AbortSignal) {
 export interface TapePackages extends Collection<{id:string;matches_tape:boolean;source_state:'matched'|'different'|'unrecorded'|'unavailable'}> {tape_id:string}
 export async function getTapePackages(tapeId:string,signal?:AbortSignal,offset=0):Promise<TapePackages>{
  const value=await get<unknown>('/tapes/'+encodeURIComponent(tapeId)+'/packages?limit=50&offset='+offset,signal)
- if(!isCollection(value,50,(row:unknown):row is TapePackages['items'][number]=>Boolean(row&&typeof row==='object'&&typeof (row as {id:string}).id==='string'&&isSavedEvidenceId((row as {id:string}).id)&&['matched','different','unrecorded','unavailable'].includes((row as {source_state:string}).source_state)&&typeof (row as {matches_tape:boolean}).matches_tape==='boolean'&&((row as {source_state:string}).source_state==='matched')===(row as {matches_tape:boolean}).matches_tape))||!('tape_id' in value)||value.tape_id!==tapeId)throw new ApiError("技能包查询不完整或版本不受支持，请重试或输入已知技能包 ID。",502,'invalid_packages')
+ if(!isCollection(value,50,(row:unknown):row is TapePackages['items'][number]=>Boolean(row&&typeof row==='object'&&typeof (row as {id:string}).id==='string'&&isSavedEvidenceId((row as {id:string}).id)&&['matched','different','unrecorded','unavailable'].includes((row as {source_state:string}).source_state)&&typeof (row as {matches_tape:boolean}).matches_tape==='boolean'&&((row as {source_state:string}).source_state==='matched')===(row as {matches_tape:boolean}).matches_tape))
+    || !('tape_id' in value) || value.tape_id !== tapeId || value.offset !== offset || value.limit !== 50
+    || value.next_offset !== (offset + value.items.length < value.total ? offset + value.items.length : null)) throw new ApiError("技能包查询不完整或版本不受支持，请重试或输入已知技能包 ID。",502,'invalid_packages')
  return value as TapePackages
 }
 
