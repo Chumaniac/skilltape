@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::path::{Component, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
@@ -148,11 +149,18 @@ pub fn router(model: ConsoleReadModel) -> Router {
     router_with_static(model, None)
 }
 
+type PackageKey = (String, usize, usize);
+type PackageResult = Result<crate::read_model::TapePackages, ApiError>;
+type PackageFlights =
+    Arc<Mutex<HashMap<PackageKey, tokio::sync::watch::Receiver<Option<PackageResult>>>>>;
+
 #[derive(Clone, Debug)]
 struct AppState {
     model: ConsoleReadModel,
     static_root: Option<PathBuf>,
     inspections: Arc<tokio::sync::Semaphore>,
+    package_waiters: Arc<tokio::sync::Semaphore>,
+    package_flights: PackageFlights,
     replays: Arc<tokio::sync::Semaphore>,
     replay_waiters: Arc<tokio::sync::Semaphore>,
 }
@@ -194,6 +202,8 @@ pub fn router_with_static(model: ConsoleReadModel, static_root: Option<PathBuf>)
             model,
             static_root,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_flights: Arc::default(),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         })
@@ -307,18 +317,70 @@ async fn tape_coverage(
     Ok(Json(report))
 }
 
+fn packages_busy() -> ApiError {
+    ApiError::Unavailable {
+        code: "inspection_busy",
+        message: "Package inspections are still busy. Retry after they finish.",
+    }
+}
+
 async fn tape_packages(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(query): Query<PageQuery>,
 ) -> Result<Json<crate::read_model::TapePackages>, ApiError> {
     let (offset, limit) = page(&query)?;
-    let permit = inspection_permit(&state)?;
-    let (report, _permit) = inspect(permit, move || {
-        state.model.tape_packages(&id, offset, limit)
-    })
-    .await?;
-    Ok(Json(report))
+    let _reader = Arc::clone(&state.package_waiters)
+        .try_acquire_owned()
+        .map_err(|_| packages_busy())?;
+    let key = (id, offset, limit);
+    let mut result = {
+        let mut flights = state
+            .package_flights
+            .lock()
+            .map_err(|_| ApiError::Internal)?;
+        if let Some(existing) = flights.get(&key) {
+            existing.clone()
+        } else {
+            // Canceled HTTP readers free their own slots without canceling other readers.
+            // Limit distinct abandoned scans as well as the active HTTP population.
+            if flights.len() >= 26 {
+                return Err(packages_busy());
+            }
+            let (sender, receiver) = tokio::sync::watch::channel(None);
+            flights.insert(key.clone(), receiver.clone());
+            let state = state.clone();
+            tokio::spawn(async move {
+                let value = inspect_package_page(&state, &key).await;
+                if let Ok(mut flights) = state.package_flights.lock() {
+                    flights.remove(&key);
+                }
+                sender.send_replace(Some(value));
+            });
+            receiver
+        }
+    };
+    result.changed().await.map_err(|_| ApiError::Internal)?;
+    let observed = result
+        .borrow_and_update()
+        .clone()
+        .ok_or(ApiError::Internal)?;
+    observed.map(Json)
+}
+
+async fn inspect_package_page(state: &AppState, key: &PackageKey) -> PackageResult {
+    let permit = tokio::time::timeout(
+        std::time::Duration::from_millis(400),
+        Arc::clone(&state.inspections).acquire_owned(),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .ok_or_else(packages_busy)?;
+    let (id, offset, limit) = key.clone();
+    let model = state.model.clone();
+    let (page, _permit) = inspect(permit, move || model.tape_packages(&id, offset, limit)).await?;
+    Ok(page)
 }
 
 async fn skill_diff(
@@ -603,6 +665,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_flights: Arc::default(),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
@@ -630,6 +694,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_flights: Arc::default(),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
@@ -654,6 +720,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_flights: Arc::default(),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
