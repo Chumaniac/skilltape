@@ -684,3 +684,23 @@ test('a slow workspace request can time out and recover without modern AbortSign
   await page.getByRole('button',{name:'重试'}).click()
   await expect(page.getByRole('heading', { name: '采集时间线', exact: true })).toBeVisible()
 })
+
+test('package discovery rejects a replayed first page and retries the requested offset', async ({page}) => {
+  await mockApi(page);
+  const offsets: number[] = [];
+  await page.route('**/api/v1/tapes/tape-a/packages*', async route => {
+    const offset=Number(new URL(route.request().url()).searchParams.get('offset'));
+    offsets.push(offset);
+    const start=offsets.length===2?0:offset;
+    const items=Array.from({length:start===0?50:1},(_,i)=>({id:'pkg-'+(start+i),matches_tape:true,source_state:'matched'}));
+    await route.fulfill({json:{schema:'skilltape.dev/console/v1',tape_id:'tape-a',items,offset:start,limit:50,total:51,next_offset:start===0?50:null}});
+  });
+  await page.goto('/#timeline');
+  await page.getByRole('button',{name:'查找已编译技能包'}).click();
+  await page.getByRole('button',{name:'下一页技能包'}).click();
+  await expect(page.getByText('技能包查询不完整或版本不受支持',{exact:false})).toBeVisible({timeout:1500});
+  await expect(page.getByRole('link',{name:'复核编译包 pkg-0',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'重试本页技能包'}).click();
+  await expect(page.getByRole('link',{name:'复核编译包 pkg-50'})).toBeVisible();
+  expect(offsets).toEqual([0,50,50]);
+});

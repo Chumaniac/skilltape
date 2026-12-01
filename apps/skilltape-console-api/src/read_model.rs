@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{self, BufRead, BufReader, Read};
+use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -13,6 +14,10 @@ use thiserror::Error;
 #[path = "verify_attempts.rs"]
 mod verify_attempts;
 pub use verify_attempts::VerifyAttemptView;
+
+#[path = "receipt_index.rs"]
+mod receipt_index;
+use receipt_index::ReceiptIndex;
 
 pub const CONSOLE_SCHEMA_V1: &str = "skilltape.dev/console/v1";
 pub const WORKSPACE_ID: &str = "default";
@@ -41,6 +46,7 @@ const REQUIRED_PACKAGE_FILES: [&str; 6] = [
 #[derive(Clone, Debug)]
 pub struct ConsoleReadModel {
     root: PathBuf,
+    receipt_index: Arc<Mutex<Option<ReceiptIndex>>>,
 }
 
 #[derive(Debug, Error)]
@@ -170,6 +176,17 @@ pub struct TapePackages {
     pub packages: Collection<TapePackage>,
 }
 
+/// Request-scoped evidence snapshot shared by readers that overlap its preparation.
+#[derive(Debug)]
+pub(crate) struct TapePackageSnapshot {
+    tape_id: String,
+    manifest_hash: String,
+    events_hash: String,
+    finished: bool,
+    event_count: u64,
+    ids: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct ReceiptSummary {
     pub id: String,
@@ -204,7 +221,10 @@ impl ConsoleReadModel {
         let root = root
             .canonicalize()
             .map_err(|_| ReadModelError::InvalidRoot)?;
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            receipt_index: Arc::new(Mutex::new(ReceiptIndex::new().ok())),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -358,6 +378,13 @@ impl ConsoleReadModel {
         offset: usize,
         limit: usize,
     ) -> Result<TapePackages, ReadModelError> {
+        self.read_tape_package_page(&self.prepare_tape_packages(tape_id)?, offset, limit)
+    }
+
+    pub(crate) fn prepare_tape_packages(
+        &self,
+        tape_id: &str,
+    ) -> Result<TapePackageSnapshot, ReadModelError> {
         let store = self.checked_tape(tape_id)?;
         let manifest = store.read_manifest().map_err(map_tape_error)?;
         let events = store
@@ -430,11 +457,27 @@ impl ConsoleReadModel {
                 }
             }
         }
-        let total = ids.len();
+        Ok(TapePackageSnapshot {
+            tape_id: tape_id.to_owned(),
+            manifest_hash,
+            events_hash,
+            finished: manifest.finished_at_ms.is_some(),
+            event_count: manifest.event_count,
+            ids: ids.into_iter().collect(),
+        })
+    }
+
+    pub(crate) fn read_tape_package_page(
+        &self,
+        snapshot: &TapePackageSnapshot,
+        offset: usize,
+        limit: usize,
+    ) -> Result<TapePackages, ReadModelError> {
+        let total = snapshot.ids.len();
         let limit = limit.min(50);
         let mut items = Vec::new();
-        for id in ids.into_iter().skip(offset).take(limit) {
-            let path = self.find_skill(&id)?.join("compile.json");
+        for id in snapshot.ids.iter().skip(offset).take(limit) {
+            let path = self.find_skill(id)?.join("compile.json");
             let source = self
                 .bounded_stored_file(&path, 64 * 1024)
                 .and_then(|bytes| {
@@ -450,24 +493,24 @@ impl ConsoleReadModel {
                 });
             let (matches_tape, source_state) = match source {
                 Ok(source) => {
-                    let matches = manifest.finished_at_ms.is_some()
+                    let matches = snapshot.finished
                         && source.format == "skilltape.dev/tape-source/v1"
-                        && source.manifest_sha256 == manifest_hash
-                        && source.events_sha256 == events_hash
-                        && source.event_count == manifest.event_count;
+                        && source.manifest_sha256 == snapshot.manifest_hash
+                        && source.events_sha256 == snapshot.events_hash
+                        && source.event_count == snapshot.event_count;
                     (matches, if matches { "matched" } else { "different" })
                 }
                 Err(ReadModelError::NotFound) => (false, "unrecorded"),
                 Err(_) => (false, "unavailable"),
             };
             items.push(TapePackage {
-                id,
+                id: id.clone(),
                 matches_tape,
                 source_state,
             });
         }
         Ok(TapePackages {
-            tape_id: tape_id.into(),
+            tape_id: snapshot.tape_id.clone(),
             packages: collection(items, offset, limit, total),
         })
     }
@@ -632,6 +675,21 @@ impl ConsoleReadModel {
             }
         }
         let filtered = !status.is_empty() || !skill_hash.is_empty();
+        if filtered {
+            let cached = (|| {
+                self.receipt_index
+                    .lock()
+                    .ok()?
+                    .as_mut()?
+                    .page(&root, &ids, offset, limit, status, skill_hash, |id| {
+                        self.receipt_summary(&root, id)
+                    })
+                    .ok()
+            })();
+            if let Some((items, total)) = cached {
+                return Ok(collection(items, offset, limit, total));
+            }
+        }
         let mut total = if filtered { 0 } else { ids.len() };
         let mut items = Vec::new();
         for (index, id) in ids.into_iter().enumerate() {
@@ -640,58 +698,7 @@ impl ConsoleReadModel {
             if !filtered && (index < offset || index >= offset.saturating_add(limit)) {
                 continue;
             }
-            let mut row = ReceiptSummary {
-                id: id.clone(),
-                metadata_state: "unavailable",
-                status: None,
-                skill_hash: None,
-                run_id: None,
-                bytes: None,
-                modified_at_ms: None,
-            };
-            if let Ok((bytes, metadata)) =
-                self.bounded_stored_file_info(&root.join(format!("{id}.json")), 64 * 1024)
-            {
-                row.bytes = Some(bytes.len());
-                row.modified_at_ms = metadata
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .and_then(|d| u64::try_from(d.as_millis()).ok());
-                if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
-                    let hash = |key: &str| {
-                        value
-                            .get(key)
-                            .and_then(Value::as_str)
-                            .filter(|s| {
-                                s.len() == 64
-                                    && s.bytes()
-                                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-                            })
-                            .map(str::to_owned)
-                    };
-                    if value.get("schema").and_then(Value::as_str)
-                        == Some("skilltape.dev/receipt/v1")
-                    {
-                        row.status = value
-                            .get("status")
-                            .and_then(Value::as_str)
-                            .filter(|s| {
-                                matches!(
-                                    *s,
-                                    "succeeded" | "run_failed" | "assertion_failed" | "cancelled"
-                                )
-                            })
-                            .map(str::to_owned);
-                        row.skill_hash = hash("skill_hash");
-                        row.run_id = hash("run_id");
-                        if row.status.is_some() && row.skill_hash.is_some() && row.run_id.is_some()
-                        {
-                            row.metadata_state = "available";
-                        }
-                    }
-                }
-            }
+            let row = self.receipt_summary(&root, &id);
             if filtered {
                 let available = row.metadata_state == "available";
                 let status_matches = status.is_empty()
@@ -718,6 +725,59 @@ impl ConsoleReadModel {
             }
         }
         Ok(collection(items, offset, limit, total))
+    }
+
+    fn receipt_summary(&self, root: &Path, id: &str) -> ReceiptSummary {
+        let mut row = ReceiptSummary {
+            id: id.to_owned(),
+            metadata_state: "unavailable",
+            status: None,
+            skill_hash: None,
+            run_id: None,
+            bytes: None,
+            modified_at_ms: None,
+        };
+        if let Ok((bytes, metadata)) =
+            self.bounded_stored_file_info(&root.join(format!("{id}.json")), 64 * 1024)
+        {
+            row.bytes = Some(bytes.len());
+            row.modified_at_ms = metadata
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .and_then(|d| u64::try_from(d.as_millis()).ok());
+            if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
+                let hash = |key: &str| {
+                    value
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .filter(|s| {
+                            s.len() == 64
+                                && s.bytes()
+                                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+                        })
+                        .map(str::to_owned)
+                };
+                if value.get("schema").and_then(Value::as_str) == Some("skilltape.dev/receipt/v1") {
+                    row.status = value
+                        .get("status")
+                        .and_then(Value::as_str)
+                        .filter(|s| {
+                            matches!(
+                                *s,
+                                "succeeded" | "run_failed" | "assertion_failed" | "cancelled"
+                            )
+                        })
+                        .map(str::to_owned);
+                    row.skill_hash = hash("skill_hash");
+                    row.run_id = hash("run_id");
+                    if row.status.is_some() && row.skill_hash.is_some() && row.run_id.is_some() {
+                        row.metadata_state = "available";
+                    }
+                }
+            }
+        }
+        row
     }
 
     pub fn receipt(&self, receipt_id: &str) -> Result<StoredDocument, ReadModelError> {
@@ -914,33 +974,35 @@ impl ConsoleReadModel {
         run_id: &str,
         last_event_id: Option<u64>,
     ) -> Result<Vec<StoredRunEvent>, ReadModelError> {
+        let mut events = Vec::new();
+        self.visit_run_events(run_id, last_event_id, |event| events.push(event))?;
+        Ok(events)
+    }
+
+    pub fn last_run_sequence(&self, run_id: &str) -> Result<Option<u64>, ReadModelError> {
+        self.visit_run_events(run_id, Some(u64::MAX), |_| {})
+    }
+
+    pub(crate) fn visit_run_events(
+        &self,
+        run_id: &str,
+        last_event_id: Option<u64>,
+        mut visit: impl FnMut(StoredRunEvent),
+    ) -> Result<Option<u64>, ReadModelError> {
         validate_id(run_id)?;
         let path = self
             .storage_child("runs")?
             .join(run_id)
             .join("events.jsonl");
-        self.ensure_safe_path(&path)?;
-        let metadata = fs::metadata(&path).map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => ReadModelError::NotFound,
-            _ => ReadModelError::Io(error),
-        })?;
-        let link_metadata = fs::symlink_metadata(&path).map_err(ReadModelError::Io)?;
-        if link_metadata.file_type().is_symlink() || !link_metadata.is_file() {
-            return Err(ReadModelError::UnsafePath);
-        }
-        if metadata.len() > MAX_EVENT_BYTES {
-            return Err(ReadModelError::InvalidDocument);
-        }
-        let file = fs::File::open(&path).map_err(ReadModelError::Io)?;
-        let mut events = Vec::new();
+        let bytes = self.bounded_stored_file(&path, MAX_EVENT_BYTES)?;
+        let text = std::str::from_utf8(&bytes).map_err(|_| ReadModelError::InvalidDocument)?;
         let mut previous = None;
-        for line in BufReader::new(file).lines() {
-            let line = line.map_err(ReadModelError::Io)?;
+        for line in text.lines() {
             if line.trim().is_empty() {
                 continue;
             }
             let document: Value =
-                serde_json::from_str(&line).map_err(|_| ReadModelError::InvalidDocument)?;
+                serde_json::from_str(line).map_err(|_| ReadModelError::InvalidDocument)?;
             let sequence = document
                 .get("sequence")
                 .and_then(Value::as_u64)
@@ -950,43 +1012,10 @@ impl ConsoleReadModel {
             }
             previous = Some(sequence);
             if last_event_id.is_none_or(|last| sequence > last) {
-                events.push(StoredRunEvent { sequence, document });
+                visit(StoredRunEvent { sequence, document });
             }
         }
-        Ok(events)
-    }
-
-    pub fn last_run_sequence(&self, run_id: &str) -> Result<Option<u64>, ReadModelError> {
-        validate_id(run_id)?;
-        let path = self
-            .storage_child("runs")?
-            .join(run_id)
-            .join("events.jsonl");
-        self.ensure_safe_path(&path)?;
-        let link_metadata = fs::symlink_metadata(&path).map_err(ReadModelError::Io)?;
-        if link_metadata.file_type().is_symlink() || !link_metadata.is_file() {
-            return Err(ReadModelError::UnsafePath);
-        }
-        let file = fs::File::open(&path).map_err(|error| match error.kind() {
-            io::ErrorKind::NotFound => ReadModelError::NotFound,
-            _ => ReadModelError::Io(error),
-        })?;
-        let mut last = None;
-        for line in BufReader::new(file).lines() {
-            let line = line.map_err(ReadModelError::Io)?;
-            if line.trim().is_empty() {
-                continue;
-            }
-            let document: Value =
-                serde_json::from_str(&line).map_err(|_| ReadModelError::InvalidDocument)?;
-            last = Some(
-                document
-                    .get("sequence")
-                    .and_then(Value::as_u64)
-                    .ok_or(ReadModelError::InvalidDocument)?,
-            );
-        }
-        Ok(last)
+        Ok(previous)
     }
 
     fn ensure_workspace(&self, workspace_id: &str) -> Result<(), ReadModelError> {

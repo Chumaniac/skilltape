@@ -89,3 +89,37 @@ This source update applies Hallmark and Impeccable's task-first hierarchy and
 Interface Design's consistent controls. It retains the read-only API contract,
 16-case/3-attempt limits, saved receipts and physical-file checks. It does not
 replace the published v0.4.1 assets or claim a new release.
+
+## Check a changed Skill against the same cases
+
+After the original run has confirmed outcomes, prepare a separate workspace
+using its saved inputs and exact assertions. Repeat `--case` to pick several
+cases, or omit it to include the full batch. Preparation executes nothing.
+
+```sh
+skilltape batch regression old-batch --skill revised-skill --output new-batch
+skilltape batch run new-batch --yes
+skilltape batch compare-regression old-batch new-batch
+```
+
+Comparison checks input, assertion, executor, platform and limit bindings, validates saved Receipts and
+returns the candidate Receipt ID, first failed step and first failed assertion when present.
+The JSON lists baseline size, compared cases and cases left unverified. Exit 3 means a
+previously successful case failed, exit 2 also covers incomplete coverage, and exit 0
+means full coverage without a newly failing case. Existing failures remain visible
+under `known_failures`. Open the candidate workspace
+in Console to review its linked steps or failed assertions.
+
+## Saved receipt filtering
+
+Filtering saved receipts by status or Skill fingerprint uses a disposable
+in-memory SQLite index. The original receipt files remain authoritative.
+The API checks file identity, refreshes changed summaries, and removes deleted
+entries before returning a page. Reopening the console rebuilds the index on
+the next filtered query. If the index cannot be used, the route falls back to
+the bounded receipt reader.
+
+A separate queue admits up to 24 filtered searches, with one filesystem reader
+and a one-second queue deadline. The queue can return retryable 503 responses
+when those bounds are reached. It does not share admission with tape replay
+or unfiltered receipt browsing.

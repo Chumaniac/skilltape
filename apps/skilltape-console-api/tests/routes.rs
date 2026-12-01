@@ -855,16 +855,24 @@ async fn tape_package_discovery_matches_both_normalized_digests_and_bounds_metad
         serde_json::to_vec(&provenance).unwrap(),
     )
     .unwrap();
-    let model = ConsoleReadModel::new(&root).unwrap();
-    let response = router(model)
-        .oneshot(
-            Request::builder()
-                .uri("/api/v1/tapes/tape-b/packages?limit=50")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
+    fs::create_dir_all(root.join("skills/second")).unwrap();
+    let api = router(ConsoleReadModel::new(&root).unwrap());
+    let request = |path| Request::builder().uri(path).body(Body::empty()).unwrap();
+    let (response, next_page) = tokio::join!(
+        api.clone()
+            .oneshot(request("/api/v1/tapes/tape-b/packages?limit=1")),
+        api.clone()
+            .oneshot(request("/api/v1/tapes/tape-b/packages?limit=1&offset=1")),
+    );
+    let next_page = next_page.unwrap();
+    assert_eq!(next_page.status(), StatusCode::OK);
+    let next_body: Value =
+        serde_json::from_slice(&to_bytes(next_page.into_body(), 1024 * 1024).await.unwrap())
+            .unwrap();
+    assert_eq!(next_body["offset"], 1);
+    assert_eq!(next_body["items"][0]["id"], "second");
+    assert_eq!(next_body["items"][0]["matches_tape"], false);
+    let response = response.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body: Value =
         serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap())
@@ -878,7 +886,7 @@ async fn tape_package_discovery_matches_both_normalized_digests_and_bounds_metad
         serde_json::to_vec(&changed).unwrap(),
     )
     .unwrap();
-    let response = router(ConsoleReadModel::new(&root).unwrap())
+    let response = api
         .oneshot(
             Request::builder()
                 .uri("/api/v1/tapes/tape-b/packages")
@@ -928,6 +936,7 @@ async fn package_discovery_refuses_oversized_directory_and_unsafe_metadata() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(response.headers().get("retry-after").is_none());
 }
 #[cfg(unix)]
 #[tokio::test]
@@ -1015,6 +1024,53 @@ async fn receipt_library_filters_metadata_status_and_skill_digest_before_paging(
 }
 
 #[tokio::test]
+async fn receipt_index_refreshes_a_replaced_or_removed_source_and_rebuilds_cleanly() {
+    let (_temp, root) = fixture();
+    let path = root.join(".skilltape/receipts/index-refresh.json");
+    let save = |hash: char| {
+        fs::write(
+            &path,
+            serde_json::to_vec(&json!({
+                "schema": "skilltape.dev/receipt/v1",
+                "status": "succeeded",
+                "run_id": "c".repeat(64),
+                "skill_hash": hash.to_string().repeat(64)
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    };
+    let read = |app: axum::Router, prefix: &'static str| async move {
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri(format!(
+                        "/api/v1/receipts?status=succeeded&skill_hash={prefix}"
+                    ))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        serde_json::from_slice::<Value>(&bytes).unwrap()
+    };
+    save('a');
+    let live = router(ConsoleReadModel::new(&root).unwrap());
+    let before = read(live.clone(), "aa").await;
+    assert_eq!(before["items"][0]["id"], "index-refresh");
+    save('b');
+    assert_eq!(read(live.clone(), "aa").await["total"], 0);
+    let refreshed = read(live.clone(), "bb").await;
+    assert_eq!(refreshed["items"][0]["id"], "index-refresh");
+    let rebuilt = router(ConsoleReadModel::new(&root).unwrap());
+    assert_eq!(refreshed, read(rebuilt, "bb").await);
+    fs::remove_file(path).unwrap();
+    assert_eq!(read(live, "bb").await["total"], 0);
+}
+
+#[tokio::test]
 async fn receipt_library_discovers_saved_files_without_sidecars_or_execution() {
     let (_temp, root) = fixture();
     let file = root.join(".skilltape/receipts/run-a.json");
@@ -1073,4 +1129,35 @@ async fn receipt_library_labels_bounded_metadata_and_ignores_unsafe_entries() {
     assert_eq!(body["items"][1]["status"], "assertion_failed");
     assert_eq!(body["items"][1]["skill_hash"], "b".repeat(64));
     assert_eq!(fs::read(receipts.join("run-a.json")).unwrap(), data);
+}
+
+#[tokio::test]
+async fn replay_admission_is_released_when_buffered_responses_drop() {
+    let (_temp, root) = fixture();
+    let app = router(ConsoleReadModel::new(&root).unwrap());
+    let replay = || {
+        app.clone().oneshot(
+            Request::builder()
+                .uri("/api/v1/runs/run-a/events")
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
+    let mut unread = Vec::new();
+    for _ in 0..8 {
+        let response = replay().await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        unread.push(response);
+    }
+    let busy = replay().await.unwrap();
+    assert_eq!(busy.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        busy.headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok()),
+        Some("1")
+    );
+    assert_eq!(busy.headers()["cache-control"], "no-store");
+    drop(unread);
+    assert_eq!(replay().await.unwrap().status(), StatusCode::OK);
 }

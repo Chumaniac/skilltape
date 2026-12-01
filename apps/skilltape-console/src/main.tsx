@@ -1,20 +1,22 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { apiBaseLabel, isSavedEvidenceId } from './api'
-import { CompileReviewPage } from './pages/CompileReview'
-import { ExportTargetsPage } from './pages/ExportTargets'
-import { PermissionReviewPage } from './pages/PermissionReview'
-import { ReceiptViewPage } from './pages/ReceiptView'
-import { TimelinePage } from './pages/Timeline'
-import { DeliveriesPage } from './pages/Deliveries'
-import { BatchReviewPage } from './pages/BatchReview'
-import { LocalTaskPage } from './pages/LocalTask'
 import metadata from '../package.json'
 import { BuildIdentity } from './BuildIdentity'
 import './styles.css'
 import mark from './assets/skilltape.svg'
 import { RenderBoundary } from './RenderBoundary'
+import { PageLoading } from './ui'
+
+const CompileReviewPage = lazy(() => import('./pages/CompileReview').then(module => ({ default: module.CompileReviewPage })))
+const ExportTargetsPage = lazy(() => import('./pages/ExportTargets').then(module => ({ default: module.ExportTargetsPage })))
+const PermissionReviewPage = lazy(() => import('./pages/PermissionReview').then(module => ({ default: module.PermissionReviewPage })))
+const ReceiptViewPage = lazy(() => import('./pages/ReceiptView').then(module => ({ default: module.ReceiptViewPage })))
+const TimelinePage = lazy(() => import('./pages/Timeline').then(module => ({ default: module.TimelinePage })))
+const DeliveriesPage = lazy(() => import('./pages/Deliveries').then(module => ({ default: module.DeliveriesPage })))
+const BatchReviewPage = lazy(() => import('./pages/BatchReview').then(module => ({ default: module.BatchReviewPage })))
+const LocalTaskPage = lazy(() => import('./pages/LocalTask').then(module => ({ default: module.LocalTaskPage })))
 
 type PageKey = 'task' | 'timeline' | 'compile' | 'permissions' | 'receipt' | 'export' | 'deliveries' | 'batch' | 'not-found'
 
@@ -57,6 +59,21 @@ function readRoute(): RouteState {
 
 function App() {
   const [route, setRoute] = useState<RouteState>(readRoute)
+  const [navigationOpen, setNavigationOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
+  const navigation = useRef<HTMLElement>(null)
+  const focusNavigation = useRef(false)
+  useEffect(() => {
+    if (navigationOpen && focusNavigation.current) {
+      focusNavigation.current = false
+      const nav = navigation.current
+      const selected = nav?.querySelector<HTMLElement>('a[aria-current="page"]') ?? nav?.querySelector<HTMLElement>('nav a')
+      selected?.focus()
+    }
+  }, [navigationOpen])
+  function toggleNavigation() {
+    focusNavigation.current = !navigationOpen
+    setNavigationOpen(!navigationOpen)
+  }
   const skillQuery = route.skillId && isSavedEvidenceId(route.skillId) ? '?skill=' + encodeURIComponent(route.skillId) : ''
 
   useEffect(() => {
@@ -69,8 +86,8 @@ function App() {
     <><a className="skip-link" href="#main-content" onClick={event => {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
-    }}>跳转到内容</a><div className="app-shell">
-      <aside className="sidebar">
+    }}>跳转到内容</a><div className="app-shell" data-navigation={navigationOpen ? "open" : "collapsed"}>
+      <aside ref={navigation} className="sidebar" id="console-navigation" hidden={!navigationOpen}>
         <a className="brand" href="#timeline" translate="no" onClick={protectDraftNavigation}>
           <img src={mark} width="32" height="32" alt="" />
           <span>
@@ -103,6 +120,10 @@ function App() {
       <div className="main-shell">
         <header className="topbar">
           <div className="topbar-context">
+            <button className="nav-toggle" type="button" aria-controls="console-navigation" aria-expanded={navigationOpen}
+              aria-label={navigationOpen ? '收起导航' : '展开导航'} onClick={toggleNavigation}>
+              {navigationOpen ? '收起导航' : '展开导航'}
+            </button>
             <span className="topbar-kicker">本机证据</span>
             <span className="topbar-separator">/</span>
             <span>{pageLabel(route.page)}</span>
@@ -115,15 +136,19 @@ function App() {
         <main id="main-content" className="main-content" tabIndex={-1}>
           {route.page !== 'task' && <details className="console-start-guide"><summary>这个工作台用来做什么？如何开始</summary><p>这里查看已经保存在本机的运行与交付证据，适合复查一次操作用了哪些输入、生成了哪些文件，以及验证记录还缺什么。</p><ol><li>尚无记录时，先按安装文档用 CLI 完成采集；不要把本地数量计算当成运行证明。</li><li>从“采集时间线”或“验证批次”打开记录，再核对编译、权限与交付。</li><li>确认结果与范围后，查看验证凭据并准备导出。查看记录不会重新执行 Skill。</li></ol><p><a href="#timeline" onClick={protectDraftNavigation}>查看已采集的记录</a> · <a href="https://github.com/Chumaniac/skilltape#快速开始">阅读本机使用方法</a></p></details>}
 
-          {route.page === 'not-found' ? <section className="page-section"><header className="page-heading"><div><h1>页面不存在</h1><p className="page-description">此链接没有对应的控制台页面，请从导航选择功能或返回采集记录。</p></div></header><p><a className="button" href="#timeline">打开采集时间线</a></p></section> : null}
-          {route.page === 'task' ? <LocalTaskPage /> : null}
-          {route.page === 'batch' ? <BatchReviewPage /> : null}
-          {route.page === 'deliveries' ? <DeliveriesPage deliveryId={route.deliveryId} offset={route.deliveryOffset} /> : null}
-          {route.page === 'timeline' ? <TimelinePage tapeId={route.tapeId} tapeOffset={route.tapeOffset} eventOffset={route.eventOffset} /> : null}
-          {route.page === 'compile' ? <CompileReviewPage key={route.skillId ?? ''} skillId={route.skillId} /> : null}
-          {route.page === 'permissions' ? <PermissionReviewPage key={route.skillId ?? ''} skillId={route.skillId} /> : null}
-          {route.page === 'receipt' ? <ReceiptViewPage key={route.receiptId ?? ''} receiptId={route.receiptId} skillId={route.skillId} /> : null}
-          {route.page === 'export' ? <ExportTargetsPage key={route.skillId ?? ''} skillId={route.skillId} receiptId={route.receiptId} /> : null}
+          <RenderBoundary key={route.page}>
+            <Suspense fallback={<PageLoading label="正在打开工作台…" />}>
+              {route.page === 'not-found' ? <section className="page-section"><header className="page-heading"><div><h1>页面不存在</h1><p className="page-description">此链接没有对应的控制台页面，请从导航选择功能或返回采集记录。</p></div></header><p><a className="button" href="#timeline">打开采集时间线</a></p></section> : null}
+              {route.page === 'task' ? <LocalTaskPage /> : null}
+              {route.page === 'batch' ? <BatchReviewPage /> : null}
+              {route.page === 'deliveries' ? <DeliveriesPage deliveryId={route.deliveryId} offset={route.deliveryOffset} /> : null}
+              {route.page === 'timeline' ? <TimelinePage tapeId={route.tapeId} tapeOffset={route.tapeOffset} eventOffset={route.eventOffset} /> : null}
+              {route.page === 'compile' ? <CompileReviewPage key={route.skillId ?? ''} skillId={route.skillId} /> : null}
+              {route.page === 'permissions' ? <PermissionReviewPage key={route.skillId ?? ''} skillId={route.skillId} /> : null}
+              {route.page === 'receipt' ? <ReceiptViewPage key={route.receiptId ?? ''} receiptId={route.receiptId} skillId={route.skillId} /> : null}
+              {route.page === 'export' ? <ExportTargetsPage key={route.skillId ?? ''} skillId={route.skillId} receiptId={route.receiptId} /> : null}
+            </Suspense>
+          </RenderBoundary>
         </main>
 
         <BuildIdentity />

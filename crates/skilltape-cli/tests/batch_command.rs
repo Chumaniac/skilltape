@@ -442,3 +442,143 @@ fn interrupt_retains_cancelled_evidence_and_does_not_start_the_next_case() {
     assert!(!root.join(".skilltape/receipts/repair-a1.json").exists());
     assert_eq!(fs::read_dir(scratch).unwrap().count(), 0);
 }
+
+#[test]
+fn regression_reuses_original_inputs_and_locates_an_introduced_failure() {
+    let (temp, plan, root) = fixture();
+    prepare(&plan, &root);
+    command()
+        .args(["batch", "run"])
+        .arg(&root)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let original = inspect(&root);
+    let skill = plan.parent().unwrap().join("skill");
+    let workflow = fs::read_to_string(skill.join("workflow.yaml")).unwrap();
+    fs::write(
+        skill.join("workflow.yaml"),
+        workflow.replace("inputs/source.txt", "inputs/absent.txt"),
+    )
+    .unwrap();
+    let next = temp.path().join("regression-batch");
+    command()
+        .args(["batch", "regression"])
+        .arg(&root)
+        .arg("--skill")
+        .arg(&skill)
+        .arg("--output")
+        .arg(&next)
+        .assert()
+        .success();
+    let frozen = inspect(&next);
+    assert_eq!(frozen["status"], "pending");
+    assert_eq!(
+        frozen["cases"][0]["input_sha256"],
+        original["cases"][0]["input_sha256"]
+    );
+    assert_ne!(frozen["package_sha256"], original["package_sha256"]);
+    command()
+        .args(["batch", "compare-regression"])
+        .arg(&root)
+        .arg(&next)
+        .assert()
+        .code(2);
+    command()
+        .args(["batch", "run"])
+        .arg(&next)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let result = command()
+        .args(["batch", "compare-regression"])
+        .arg(&root)
+        .arg(&next)
+        .assert()
+        .code(3)
+        .get_output()
+        .stdout
+        .clone();
+    let result: Value = serde_json::from_slice(&result).unwrap();
+    assert_eq!(result["regressed"], true);
+    assert_eq!(result["cases"][0]["first_failed_step"], "copy");
+    assert_eq!(result["cases"][0]["candidate_receipt"], "accepted-a1");
+    assert_eq!(inspect(&root), original);
+}
+
+#[test]
+fn regression_report_discloses_unverified_cases_and_assertion_targets() {
+    let (temp, plan, root) = fixture();
+    prepare(&plan, &root);
+    command()
+        .args(["batch", "run"])
+        .arg(&root)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let skill = plan.parent().unwrap().join("skill");
+    let selected = temp.path().join("selected");
+    command()
+        .args(["batch", "regression"])
+        .arg(&root)
+        .arg("--skill")
+        .arg(&skill)
+        .arg("--output")
+        .arg(&selected)
+        .args(["--case", "accepted"])
+        .assert()
+        .success();
+    command()
+        .args(["batch", "run"])
+        .arg(&selected)
+        .arg("--yes")
+        .assert()
+        .success();
+    let result = command()
+        .args(["batch", "compare-regression"])
+        .arg(&root)
+        .arg(&selected)
+        .assert()
+        .code(2)
+        .get_output()
+        .stdout
+        .clone();
+    let result: Value = serde_json::from_slice(&result).unwrap();
+    assert_eq!(result["status"], "partial");
+    assert_eq!(result["coverage"]["baseline"], 2);
+    assert_eq!(result["coverage"]["compared"], 1);
+    assert_eq!(result["coverage"]["unverified"][0]["case"], "repair");
+
+    let all = temp.path().join("all");
+    command()
+        .args(["batch", "regression"])
+        .arg(&root)
+        .arg("--skill")
+        .arg(&skill)
+        .arg("--output")
+        .arg(&all)
+        .assert()
+        .success();
+    command()
+        .args(["batch", "run"])
+        .arg(&all)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let result = command()
+        .args(["batch", "compare-regression"])
+        .arg(&root)
+        .arg(&all)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let result: Value = serde_json::from_slice(&result).unwrap();
+    assert_eq!(result["status"], "known_failures");
+    assert_eq!(
+        result["cases"][1]["first_failed_assertion"]["target"],
+        "outputs/result.txt"
+    );
+    assert_eq!(result["cases"][1]["candidate_receipt"], "repair-a1");
+}

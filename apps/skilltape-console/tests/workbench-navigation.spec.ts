@@ -30,3 +30,21 @@ test('an export without a chosen package asks for a real saved package', async (
   await expect(page.getByRole('region', {name:"导出命令"})).toHaveCount(0)
   expect(writes).toEqual([])
 })
+
+test('the reconciliation entry loads receipt review only on first navigation', async ({page}) => {
+  const receipts: string[] = []
+  page.on('request', request => {
+    if (/\/ReceiptView(?:\.|-)/.test(new URL(request.url()).pathname)) receipts.push(request.url())
+  })
+  await page.goto('/#task')
+  await expect(page.locator('.quantity-editor input').first()).toBeVisible()
+  expect(receipts).toHaveLength(0)
+  await page.locator('a.nav-link[href="#receipt"]').click()
+  await expect(page.getByRole('button', { name:'应用凭据筛选' })).toBeVisible()
+  expect(receipts).toHaveLength(1)
+  await page.locator('a.nav-link[href="#task"]').click()
+  await expect(page.locator('.quantity-editor input').first()).toBeVisible()
+  await page.locator('a.nav-link[href="#receipt"]').click()
+  await expect(page.getByRole('button', { name:'应用凭据筛选' })).toBeVisible()
+  expect(receipts).toHaveLength(1)
+})

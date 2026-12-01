@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::path::{Component, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
@@ -122,7 +123,7 @@ impl IntoResponse for ApiError {
             ),
             Self::Unavailable { code, message } => (StatusCode::SERVICE_UNAVAILABLE, code, message),
         };
-        (
+        let mut response = (
             status,
             [(header::CONTENT_TYPE, "application/json")],
             Json(ErrorResponse {
@@ -130,7 +131,17 @@ impl IntoResponse for ApiError {
                 error: ErrorDetail { code, message },
             }),
         )
-            .into_response()
+            .into_response();
+        if code == "inspection_busy" {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, header::HeaderValue::from_static("1"));
+            response.headers_mut().insert(
+                header::CACHE_CONTROL,
+                header::HeaderValue::from_static("no-store"),
+            );
+        }
+        response
     }
 }
 
@@ -138,11 +149,25 @@ pub fn router(model: ConsoleReadModel) -> Router {
     router_with_static(model, None)
 }
 
+type PackageSnapshotResult = Result<Arc<crate::read_model::TapePackageSnapshot>, ApiError>;
+type PackageFlights =
+    Arc<Mutex<HashMap<String, tokio::sync::watch::Receiver<Option<PackageSnapshotResult>>>>>;
+const MAX_PACKAGE_READERS: usize = 26;
+const MAX_FILTERED_RECEIPT_READERS: usize = 24;
+const FILTERED_RECEIPT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+
 #[derive(Clone, Debug)]
 struct AppState {
     model: ConsoleReadModel,
     static_root: Option<PathBuf>,
     inspections: Arc<tokio::sync::Semaphore>,
+    receipt_waiters: Arc<tokio::sync::Semaphore>,
+    receipt_reader: Arc<tokio::sync::Semaphore>,
+    package_waiters: Arc<tokio::sync::Semaphore>,
+    package_flights: PackageFlights,
+    package_pages: Arc<tokio::sync::Semaphore>,
+    replays: Arc<tokio::sync::Semaphore>,
+    replay_waiters: Arc<tokio::sync::Semaphore>,
 }
 
 pub fn router_with_static(model: ConsoleReadModel, static_root: Option<PathBuf>) -> Router {
@@ -182,6 +207,13 @@ pub fn router_with_static(model: ConsoleReadModel, static_root: Option<PathBuf>)
             model,
             static_root,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
+            package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         })
 }
 
@@ -293,18 +325,82 @@ async fn tape_coverage(
     Ok(Json(report))
 }
 
+fn packages_busy() -> ApiError {
+    ApiError::Unavailable {
+        code: "inspection_busy",
+        message: "Package inspections are still busy. Retry after they finish.",
+    }
+}
+
 async fn tape_packages(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(query): Query<PageQuery>,
 ) -> Result<Json<crate::read_model::TapePackages>, ApiError> {
     let (offset, limit) = page(&query)?;
-    let permit = inspection_permit(&state)?;
-    let (report, _permit) = inspect(permit, move || {
-        state.model.tape_packages(&id, offset, limit)
+    let _reader = Arc::clone(&state.package_waiters)
+        .try_acquire_owned()
+        .map_err(|_| packages_busy())?;
+    let key = id;
+    let mut result = {
+        let mut flights = state
+            .package_flights
+            .lock()
+            .map_err(|_| ApiError::Internal)?;
+        if let Some(existing) = flights.get(&key) {
+            existing.clone()
+        } else {
+            // Canceled HTTP readers free their own slots without canceling other readers.
+            // Limit distinct abandoned scans as well as the active HTTP population.
+            if flights.len() >= MAX_PACKAGE_READERS {
+                return Err(packages_busy());
+            }
+            let (sender, receiver) = tokio::sync::watch::channel(None);
+            flights.insert(key.clone(), receiver.clone());
+            let state = state.clone();
+            tokio::spawn(async move {
+                let value = prepare_package_snapshot(&state, &key).await;
+                if let Ok(mut flights) = state.package_flights.lock() {
+                    flights.remove(&key);
+                }
+                sender.send_replace(Some(value));
+            });
+            receiver
+        }
+    };
+    result.changed().await.map_err(|_| ApiError::Internal)?;
+    let observed = result
+        .borrow_and_update()
+        .clone()
+        .ok_or(ApiError::Internal)?;
+    let snapshot = observed?;
+    let permit = wait_for_package_slot(&state.package_pages).await?;
+    let (page, _permit) = inspect(permit, move || {
+        state.model.read_tape_package_page(&snapshot, offset, limit)
     })
     .await?;
-    Ok(Json(report))
+    Ok(Json(page))
+}
+
+async fn wait_for_package_slot(
+    slots: &Arc<tokio::sync::Semaphore>,
+) -> Result<tokio::sync::OwnedSemaphorePermit, ApiError> {
+    tokio::time::timeout(
+        std::time::Duration::from_millis(400),
+        Arc::clone(slots).acquire_owned(),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .ok_or_else(packages_busy)
+}
+
+async fn prepare_package_snapshot(state: &AppState, id: &str) -> PackageSnapshotResult {
+    let permit = wait_for_package_slot(&state.inspections).await?;
+    let id = id.to_owned();
+    let model = state.model.clone();
+    let (snapshot, _permit) = inspect(permit, move || model.prepare_tape_packages(&id)).await?;
+    Ok(Arc::new(snapshot))
 }
 
 async fn skill_diff(
@@ -321,6 +417,13 @@ async fn run_document(
     Ok(Json(state.model.run(&run_id)?))
 }
 
+fn receipt_inspection_busy() -> ApiError {
+    ApiError::Unavailable {
+        code: "inspection_busy",
+        message: "Filtered receipt searches are busy. Retry after they finish.",
+    }
+}
+
 async fn list_receipts(
     State(state): State<AppState>,
     Query(query): Query<ReceiptQuery>,
@@ -334,7 +437,29 @@ async fn list_receipts(
             message: "Use a recorded Receipt status and up to 64 lowercase hexadecimal fingerprint characters",
         });
     }
-    let permit = inspection_permit(&state)?;
+    let filtered = !status.is_empty() || !skill_hash.is_empty();
+    let _waiter = if !filtered {
+        None
+    } else {
+        Some(
+            Arc::clone(&state.receipt_waiters)
+                .try_acquire_owned()
+                .map_err(|_| receipt_inspection_busy())?,
+        )
+    };
+    let permit = if filtered {
+        // Use a separate queue for the shared index. Canceled requests release
+        // their waiting slot, while the blocking filesystem read owns its permit.
+        tokio::time::timeout(
+            FILTERED_RECEIPT_WAIT,
+            Arc::clone(&state.receipt_reader).acquire_owned(),
+        )
+        .await
+        .map_err(|_| receipt_inspection_busy())?
+        .map_err(|_| ApiError::Internal)?
+    } else {
+        inspection_permit(&state)?
+    };
     let (result, _permit) = inspect(permit, move || {
         state
             .model
@@ -425,30 +550,55 @@ async fn run_events(
     headers: HeaderMap,
 ) -> Result<Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, ApiError> {
     let last_event_id = parse_last_event_id(&headers)?;
-    let events = state.model.run_events(&run_id, last_event_id)?;
-    let last_sequence = state.model.last_run_sequence(&run_id)?;
-    let mut output = Vec::with_capacity(events.len() + 1);
-    for event in events {
-        let data = serde_json::to_string(&event.document).map_err(|_| ApiError::Internal)?;
-        output.push(Ok(Event::default()
-            .id(event.sequence.to_string())
-            .event("run")
-            .data(data)));
-    }
+    // Queue short bursts separately from the eight buffered responses and two disk jobs.
+    let busy = || ApiError::Unavailable {
+        code: "inspection_busy",
+        message: "Replay capacity reached. Retry after active inspections finish.",
+    };
+    let waiter = state
+        .replay_waiters
+        .clone()
+        .try_acquire_owned()
+        .map_err(|_| busy())?;
+    let (admission, permit) = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+        let admission = state.replays.clone().acquire_owned().await?;
+        let permit = state.inspections.clone().acquire_owned().await?;
+        Ok::<_, tokio::sync::AcquireError>((admission, permit))
+    })
+    .await
+    .map_err(|_| busy())?
+    .map_err(|_| ApiError::Internal)?;
+    drop(waiter);
+    let ((output, admission), _permit) = inspect(permit, move || {
+        let mut output = Vec::new();
+        let last_sequence = state
+            .model
+            .visit_run_events(&run_id, last_event_id, |event| {
+                output.push(Ok(Event::default()
+                    .id(event.sequence.to_string())
+                    .event("run")
+                    .data(event.document.to_string())));
+            })?;
 
-    let terminal_sequence = last_sequence.map_or(0, |sequence| sequence.saturating_add(1));
-    if last_event_id.is_none_or(|last| last < terminal_sequence) {
-        let terminal = json!({
-            "schema": "skilltape.dev/run-events/v1",
-            "status": "complete",
-            "last_sequence": last_sequence,
-        });
-        output.push(Ok(Event::default()
-            .id(terminal_sequence.to_string())
-            .event("end")
-            .data(terminal.to_string())));
-    }
-    Ok(Sse::new(iter(output)))
+        let terminal_sequence = last_sequence.map_or(0, |sequence| sequence.saturating_add(1));
+        if last_event_id.is_none_or(|last| last < terminal_sequence) {
+            let terminal = json!({
+                "schema": "skilltape.dev/run-events/v1",
+                "status": "complete",
+                "last_sequence": last_sequence,
+            });
+            output.push(Ok(Event::default()
+                .id(terminal_sequence.to_string())
+                .event("end")
+                .data(terminal.to_string())));
+        }
+        Ok((output, admission))
+    })
+    .await?;
+    // Retain admission until the client drains or drops the buffered replay.
+    Ok(Sse::new(iter(output.into_iter().inspect(move |_| {
+        let _keep_slot = &admission;
+    }))))
 }
 
 async fn index(State(state): State<AppState>) -> Response {
@@ -563,6 +713,13 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
+            package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
         let _first = inspection_permit(&state).unwrap();
         let _second = inspection_permit(&state).unwrap();
@@ -588,6 +745,13 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
+            package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
         let first = inspection_permit(&state).unwrap();
         let second = inspection_permit(&state).unwrap();
@@ -610,6 +774,13 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
+            package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
+            replays: Arc::new(tokio::sync::Semaphore::new(8)),
+            replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
         let first = inspection_permit(&state).unwrap();
         let permit = inspection_permit(&state).unwrap();
