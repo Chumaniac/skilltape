@@ -561,9 +561,8 @@ async fn run_events(
     })
     .await?;
     // Retain admission until the client drains or drops the buffered replay.
-    Ok(Sse::new(iter(output.into_iter().map(move |event| {
+    Ok(Sse::new(iter(output.into_iter().inspect(move |_| {
         let _keep_slot = &admission;
-        event
     }))))
 }
 
