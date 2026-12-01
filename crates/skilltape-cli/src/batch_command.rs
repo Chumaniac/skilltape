@@ -38,6 +38,23 @@ pub(super) enum BatchCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Prepare a new Skill against confirmed cases from an existing batch. Runs nothing.
+    Regression {
+        workspace: PathBuf,
+        #[arg(long)]
+        skill: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long = "case")]
+        case_ids: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare confirmed results for identical inputs and assertions in two batches.
+    CompareRegression {
+        baseline: PathBuf,
+        candidate: PathBuf,
+    },
     /// Run only pending cases, reusing completed evidence. Requires --yes.
     Run {
         workspace: PathBuf,
@@ -515,9 +532,24 @@ fn prepare(manifest: &Path, output: &Path) -> io::Result<()> {
             .unwrap_or(Path::new(".")),
     )?;
     let package = directory(&relative_member(&base, &plan.skill)?)?;
-    SkillPackage::load(&package).map_err(|_| fail("Skill package cannot be loaded"))?;
-    safe(&output)?;
-    if fs::symlink_metadata(&output).is_ok() {
+    let inputs = plan
+        .cases
+        .iter()
+        .map(|case| Ok((directory(&relative_member(&base, &case.input)?)?, None)))
+        .collect::<io::Result<Vec<_>>>()?;
+    prepare_sources(&plan, &package, &inputs, &output)
+}
+
+fn prepare_sources(
+    plan: &BatchPlan,
+    package: &Path,
+    inputs: &[(PathBuf, Option<&str>)],
+    output: &Path,
+) -> io::Result<()> {
+    plan.validate().map_err(fail)?;
+    SkillPackage::load(package).map_err(|_| fail("Skill package cannot be loaded"))?;
+    safe(output)?;
+    if fs::symlink_metadata(output).is_ok() {
         return Err(fail("batch output must be a new directory"));
     }
     let parent = directory(
@@ -531,9 +563,8 @@ fn prepare(manifest: &Path, output: &Path) -> io::Result<()> {
             .file_name()
             .ok_or_else(|| fail("batch output needs a name"))?,
     );
-    for case in &plan.cases {
-        let input = directory(&relative_member(&base, &case.input)?)?;
-        validate_output_root(&package, &input, &target)
+    for (input, _) in inputs {
+        validate_output_root(package, input, &target)
             .map_err(|_| fail("batch output overlaps source materials"))?;
     }
     let stage = tempfile::Builder::new()
@@ -542,22 +573,28 @@ fn prepare(manifest: &Path, output: &Path) -> io::Result<()> {
     for name in ["skills", "inputs", "retry-inputs", ".skilltape/receipts"] {
         fs::create_dir_all(stage.path().join(name))?;
     }
-    snapshot_inputs(&package, &stage.path().join(SKILL))?;
+    snapshot_inputs(package, &stage.path().join(SKILL))?;
     let frozen = SkillPackage::load(stage.path().join(SKILL))
         .map_err(|_| fail("copied Skill is invalid"))?;
     let mut cases = Vec::new();
-    for case in &plan.cases {
+    for (case, (source, expected)) in plan.cases.iter().zip(inputs) {
         let path = input_path(stage.path(), &case.id, 0)?;
-        snapshot_inputs(&relative_member(&base, &case.input)?, &path)?;
+        snapshot_inputs(source, &path)?;
         input_budget(stage.path())?;
+        let digest = digest_input_tree(&path).map_err(|_| fail("input digest failed"))?;
+        if expected.is_some_and(|expected| expected != digest) {
+            return Err(fail(
+                "regression input changed while creating the new batch",
+            ));
+        }
         cases.push(BatchCaseState {
             id: case.id.clone(),
-            input_sha256: digest_input_tree(&path).map_err(|_| fail("input digest failed"))?,
+            input_sha256: digest,
             generation: 0,
             attempts: Vec::new(),
         });
     }
-    let plan_bytes = bytes(&plan)?;
+    let plan_bytes = bytes(plan)?;
     write_new(&stage.path().join(PLAN), &plan_bytes)?;
     let state = BatchState {
         schema: BATCH_STATE_SCHEMA.into(),
@@ -572,6 +609,65 @@ fn prepare(manifest: &Path, output: &Path) -> io::Result<()> {
     #[cfg(unix)]
     File::open(checked_path(&parent)?)?.sync_all()?;
     Ok(())
+}
+
+fn prepare_regression(
+    workspace: &Path,
+    skill: &Path,
+    output: &Path,
+    selected: &[String],
+) -> io::Result<()> {
+    let root = directory(workspace)?;
+    let package = directory(skill)?;
+    let output = checked_path(output)?;
+    let parent = directory(
+        output
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new(".")),
+    )?;
+    if parent.starts_with(&root) {
+        return Err(fail("regression output must be outside the original batch"));
+    }
+    let _guard = lock(&root)?;
+    let (old_plan, state) = load(&root)?;
+    materials(&root, &state)?;
+    let ids: std::collections::BTreeSet<_> = selected.iter().collect();
+    if ids.len() != selected.len()
+        || ids
+            .iter()
+            .any(|id| !state.cases.iter().any(|case| &case.id == *id))
+    {
+        return Err(fail("select distinct known case IDs"));
+    }
+    let mut cases = Vec::new();
+    let mut inputs = Vec::new();
+    for (case, frozen) in old_plan.cases.into_iter().zip(&state.cases) {
+        if !ids.is_empty() && !ids.contains(&case.id) {
+            continue;
+        }
+        let Some(attempt) = frozen.attempts.last() else {
+            return Err(fail("regression cases need confirmed saved results"));
+        };
+        if !matches!(attempt.status, BatchStatus::Succeeded | BatchStatus::Failed) {
+            return Err(fail("reconcile the original case before including it"));
+        }
+        audit(&root, &state, &frozen.id, attempt, false)?;
+        inputs.push((
+            input_path(&root, &frozen.id, frozen.generation)?,
+            Some(frozen.input_sha256.as_str()),
+        ));
+        cases.push(BatchCase {
+            input: format!("inputs/{}", case.id),
+            ..case
+        });
+    }
+    let plan = BatchPlan {
+        schema: BATCH_PLAN_SCHEMA.into(),
+        skill: SKILL.into(),
+        cases,
+    };
+    prepare_sources(&plan, &package, &inputs, &output)
 }
 
 #[derive(serde::Deserialize)]
@@ -889,9 +985,133 @@ fn review(root: &Path, physical: bool) -> io::Result<BatchReview> {
     Ok(report)
 }
 
+#[derive(Serialize)]
+struct RegressionRow {
+    case: String,
+    baseline: BatchStatus,
+    candidate: BatchStatus,
+    candidate_receipt: String,
+    first_failed_step: Option<String>,
+}
+
+fn audited_context(root: &Path, id: &str, attempt: &BatchAttempt) -> io::Result<RunContext> {
+    let path = receipt_path(root, id)?.with_extension("json.context");
+    let raw = read(&path, 4096)?;
+    if attempt.context_sha256.as_deref() != Some(sha(&raw).as_str()) {
+        return Err(fail("run conditions changed during comparison"));
+    }
+    serde_json::from_slice(&raw).map_err(|_| fail("invalid regression run conditions"))
+}
+
+fn compare_regression(baseline: &Path, candidate: &Path) -> io::Result<(Vec<RegressionRow>, bool)> {
+    let base = directory(baseline)?;
+    let current = directory(candidate)?;
+    if base == current {
+        return Err(fail("choose two different batch workspaces"));
+    }
+    let (first, second) = if base < current {
+        (&base, &current)
+    } else {
+        (&current, &base)
+    };
+    let _first = lock(first)?;
+    let _second = lock(second)?;
+    let (old_plan, old_state) = load(&base)?;
+    let (new_plan, new_state) = load(&current)?;
+    let mut rows = Vec::new();
+
+    for (case, state) in new_plan.cases.iter().zip(&new_state.cases) {
+        let Some(index) = old_plan.cases.iter().position(|prior| prior.id == case.id) else {
+            return Err(fail("candidate includes an unknown baseline case"));
+        };
+        let prior = &old_plan.cases[index];
+        let baseline = &old_state.cases[index];
+        if prior.expected_files != case.expected_files
+            || prior.expected_hashes != case.expected_hashes
+            || baseline.input_sha256 != state.input_sha256
+        {
+            return Err(fail("input or assertion bindings differ"));
+        }
+        let confirmed = |case: &BatchCaseState| {
+            case.attempts
+                .last()
+                .filter(|attempt| {
+                    matches!(attempt.status, BatchStatus::Succeeded | BatchStatus::Failed)
+                })
+                .cloned()
+                .ok_or_else(|| fail("finish or reconcile every selected case first"))
+        };
+        let a = confirmed(baseline)?;
+        let b = confirmed(state)?;
+        let a = audit(&base, &old_state, &case.id, &a, false)?;
+        let b = audit(&current, &new_state, &case.id, &b, false)?;
+        let id = attempt_id(&case.id, b.number)?;
+        let previous = audited_context(&base, &attempt_id(&case.id, a.number)?, &a)?;
+        let current_run = audited_context(&current, &id, &b)?;
+        if previous.executor != current_run.executor
+            || previous.executor_version != current_run.executor_version
+            || previous.os != current_run.os
+            || previous.arch != current_run.arch
+            || previous.max_processes != current_run.max_processes
+            || previous.step_timeout_ms != current_run.step_timeout_ms
+            || previous.max_output_bytes != current_run.max_output_bytes
+        {
+            return Err(fail(
+                "execution conditions differ; use the same executor, platform and limits",
+            ));
+        }
+        let evidence = read(&receipt_path(&current, &id)?, RECEIPT_BYTES)?;
+        if b.receipt_sha256.as_deref() != Some(sha(&evidence).as_str()) {
+            return Err(fail("candidate Receipt changed during comparison"));
+        }
+        let receipt: Value =
+            serde_json::from_slice(&evidence).map_err(|_| fail("invalid candidate Receipt"))?;
+        let first_failed_step = receipt["steps"].as_array().and_then(|steps| {
+            steps
+                .iter()
+                .find(|step| step["status"] != "succeeded")
+                .and_then(|step| step["step_id"].as_str())
+                .map(str::to_owned)
+        });
+        rows.push(RegressionRow {
+            case: case.id.clone(),
+            baseline: a.status,
+            candidate: b.status,
+            candidate_receipt: id,
+            first_failed_step,
+        });
+    }
+    let regressed = rows
+        .iter()
+        .any(|row| row.baseline == BatchStatus::Succeeded && row.candidate == BatchStatus::Failed);
+    Ok((rows, regressed))
+}
+
 pub(super) fn run(command: BatchCommand) -> ExitCode {
+    if let BatchCommand::CompareRegression {
+        baseline,
+        candidate,
+    } = &command
+    {
+        return match compare_regression(baseline, candidate) {
+            Ok((rows, regressed)) => {
+                let value = serde_json::json!({
+                    "schema": "skilltape.dev/batch-regression/v1",
+                    "regressed": regressed,
+                    "cases": rows,
+                });
+                println!("{value}");
+                ExitCode::from(if regressed { 3 } else { 0 })
+            }
+            Err(error) => {
+                eprintln!("Batch: {error}");
+                ExitCode::from(2)
+            }
+        };
+    }
     let result = (|| -> io::Result<(BatchReview, u8, bool)> {
         match command {
+            BatchCommand::CompareRegression { .. } => unreachable!(),
             BatchCommand::Prepare {
                 manifest,
                 output,
@@ -900,6 +1120,16 @@ pub(super) fn run(command: BatchCommand) -> ExitCode {
                 prepare(&manifest, &output)?;
                 let root = directory(&output)?;
                 Ok((review(&root, false)?, 0, json))
+            }
+            BatchCommand::Regression {
+                workspace,
+                skill,
+                output,
+                case_ids,
+                json,
+            } => {
+                prepare_regression(&workspace, &skill, &output, &case_ids)?;
+                Ok((review(&directory(&output)?, false)?, 0, json))
             }
             BatchCommand::Inspect { workspace, json } => {
                 let root = directory(&workspace)?;

@@ -89,3 +89,21 @@ This source update applies Hallmark and Impeccable's task-first hierarchy and
 Interface Design's consistent controls. It retains the read-only API contract,
 16-case/3-attempt limits, saved receipts and physical-file checks. It does not
 replace the published v0.4.1 assets or claim a new release.
+
+## Check a changed Skill against the same cases
+
+After the original run has confirmed outcomes, prepare a separate workspace
+using its saved inputs and exact assertions. Repeat `--case` to pick several
+cases, or omit it to include the full batch. Preparation executes nothing.
+
+```sh
+skilltape batch regression old-batch --skill revised-skill --output new-batch
+skilltape batch run new-batch --yes
+skilltape batch compare-regression old-batch new-batch
+```
+
+Comparison checks input, assertion, executor, platform and limit bindings, validates saved Receipts and
+returns the candidate Receipt ID and any failed step. Exit 3 means a previously
+successful case failed. Exit 0 means no new failure of that form was observed;
+always inspect any failures listed in the result. Open the candidate workspace
+in Console to review its linked steps or failed assertions.

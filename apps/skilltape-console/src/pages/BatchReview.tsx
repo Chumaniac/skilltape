@@ -89,6 +89,12 @@ function CaseDetails({ row }: { row: BatchCase }) {
       {row.delivery_id ? <a className="button button-secondary" aria-label={"检查交付包 " + row.id} href={deliveryHref(row.delivery_id)}>检查交付包</a> : null}
     </div>
     {command ? <CodeBlock label="下一条 CLI 命令 · 请替换本机占位值" value={command} /> : null}
+    {!changed && row.status === 'failed' && row.receipt_id ? <details>
+      <summary>用这个失败用例验证新版本</summary>
+      <p>沿用这次保存的输入和断言，先准备独立批次。运行后在新批次打开对应凭据。</p>
+      <CodeBlock label="准备回归批次" value={`skilltape batch regression <old-batch> --case ${row.id} --skill <new-skill> --output <new-batch>`} />
+      <CodeBlock label="明确运行新批次" value="skilltape batch run <new-batch> --yes" />
+    </details> : null}
     {row.attempts.length > 1 ? <details className="case-attempts"><summary>此前尝试</summary><ol>{row.attempts.slice(0, -1).map(attempt => <li key={attempt.number}>尝试 {attempt.number}: {evidenceLabel(attempt.status)} · {attempt.receipt_id ? <a aria-label={`任务凭据 ${row.id} 次尝试 ${attempt.number}`} href={receiptHref(attempt.receipt_id)}>验证凭据</a> : "没有已完成证据"}</li>)}</ol></details> : null}
     <details className="case-input-binding"><summary>冻结输入绑定</summary><code>{row.input_sha256}</code></details>
   </article>
