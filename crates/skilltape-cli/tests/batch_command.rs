@@ -505,3 +505,80 @@ fn regression_reuses_original_inputs_and_locates_an_introduced_failure() {
     assert_eq!(result["cases"][0]["candidate_receipt"], "accepted-a1");
     assert_eq!(inspect(&root), original);
 }
+
+#[test]
+fn regression_report_discloses_unverified_cases_and_assertion_targets() {
+    let (temp, plan, root) = fixture();
+    prepare(&plan, &root);
+    command()
+        .args(["batch", "run"])
+        .arg(&root)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let skill = plan.parent().unwrap().join("skill");
+    let selected = temp.path().join("selected");
+    command()
+        .args(["batch", "regression"])
+        .arg(&root)
+        .arg("--skill")
+        .arg(&skill)
+        .arg("--output")
+        .arg(&selected)
+        .args(["--case", "accepted"])
+        .assert()
+        .success();
+    command()
+        .args(["batch", "run"])
+        .arg(&selected)
+        .arg("--yes")
+        .assert()
+        .success();
+    let result = command()
+        .args(["batch", "compare-regression"])
+        .arg(&root)
+        .arg(&selected)
+        .assert()
+        .code(2)
+        .get_output()
+        .stdout
+        .clone();
+    let result: Value = serde_json::from_slice(&result).unwrap();
+    assert_eq!(result["status"], "partial");
+    assert_eq!(result["coverage"]["baseline"], 2);
+    assert_eq!(result["coverage"]["compared"], 1);
+    assert_eq!(result["coverage"]["unverified"][0]["case"], "repair");
+
+    let all = temp.path().join("all");
+    command()
+        .args(["batch", "regression"])
+        .arg(&root)
+        .arg("--skill")
+        .arg(&skill)
+        .arg("--output")
+        .arg(&all)
+        .assert()
+        .success();
+    command()
+        .args(["batch", "run"])
+        .arg(&all)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let result = command()
+        .args(["batch", "compare-regression"])
+        .arg(&root)
+        .arg(&all)
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let result: Value = serde_json::from_slice(&result).unwrap();
+    assert_eq!(result["status"], "known_failures");
+    assert_eq!(
+        result["cases"][1]["first_failed_assertion"]["target"],
+        "outputs/result.txt"
+    );
+    assert_eq!(result["cases"][1]["candidate_receipt"], "repair-a1");
+}

@@ -992,6 +992,26 @@ struct RegressionRow {
     candidate: BatchStatus,
     candidate_receipt: String,
     first_failed_step: Option<String>,
+    first_failed_assertion: Option<AssertionLocation>,
+}
+
+#[derive(Serialize)]
+struct AssertionLocation {
+    kind: String,
+    target: String,
+}
+
+#[derive(Serialize)]
+struct UnverifiedCase {
+    case: String,
+    reason: &'static str,
+}
+
+#[derive(Serialize)]
+struct RegressionCoverage {
+    baseline: usize,
+    compared: usize,
+    unverified: Vec<UnverifiedCase>,
 }
 
 fn audited_context(root: &Path, id: &str, attempt: &BatchAttempt) -> io::Result<RunContext> {
@@ -1003,7 +1023,10 @@ fn audited_context(root: &Path, id: &str, attempt: &BatchAttempt) -> io::Result<
     serde_json::from_slice(&raw).map_err(|_| fail("invalid regression run conditions"))
 }
 
-fn compare_regression(baseline: &Path, candidate: &Path) -> io::Result<(Vec<RegressionRow>, bool)> {
+fn compare_regression(
+    baseline: &Path,
+    candidate: &Path,
+) -> io::Result<(Vec<RegressionRow>, bool, RegressionCoverage)> {
     let base = directory(baseline)?;
     let current = directory(candidate)?;
     if base == current {
@@ -1019,6 +1042,17 @@ fn compare_regression(baseline: &Path, candidate: &Path) -> io::Result<(Vec<Regr
     let (old_plan, old_state) = load(&base)?;
     let (new_plan, new_state) = load(&current)?;
     let mut rows = Vec::new();
+    let chosen: std::collections::BTreeSet<_> =
+        new_plan.cases.iter().map(|case| case.id.as_str()).collect();
+    let mut unverified = old_plan
+        .cases
+        .iter()
+        .filter(|case| !chosen.contains(case.id.as_str()))
+        .map(|case| UnverifiedCase {
+            case: case.id.clone(),
+            reason: "not_in_candidate",
+        })
+        .collect::<Vec<_>>();
 
     for (case, state) in new_plan.cases.iter().zip(&new_state.cases) {
         let Some(index) = old_plan.cases.iter().position(|prior| prior.id == case.id) else {
@@ -1039,10 +1073,24 @@ fn compare_regression(baseline: &Path, candidate: &Path) -> io::Result<(Vec<Regr
                     matches!(attempt.status, BatchStatus::Succeeded | BatchStatus::Failed)
                 })
                 .cloned()
-                .ok_or_else(|| fail("finish or reconcile every selected case first"))
         };
-        let a = confirmed(baseline)?;
-        let b = confirmed(state)?;
+        let (a, b) = match (confirmed(baseline), confirmed(state)) {
+            (Some(a), Some(b)) => (a, b),
+            (None, _) => {
+                unverified.push(UnverifiedCase {
+                    case: case.id.clone(),
+                    reason: "baseline_unconfirmed",
+                });
+                continue;
+            }
+            (_, None) => {
+                unverified.push(UnverifiedCase {
+                    case: case.id.clone(),
+                    reason: "candidate_unconfirmed",
+                });
+                continue;
+            }
+        };
         let a = audit(&base, &old_state, &case.id, &a, false)?;
         let b = audit(&current, &new_state, &case.id, &b, false)?;
         let id = attempt_id(&case.id, b.number)?;
@@ -1073,18 +1121,33 @@ fn compare_regression(baseline: &Path, candidate: &Path) -> io::Result<(Vec<Regr
                 .and_then(|step| step["step_id"].as_str())
                 .map(str::to_owned)
         });
+        let first_failed_assertion = receipt["assertions"].as_array().and_then(|assertions| {
+            let failure = assertions
+                .iter()
+                .find(|item| item["passed"].as_bool() == Some(false))?;
+            Some(AssertionLocation {
+                kind: failure["kind"].as_str()?.into(),
+                target: failure["target"].as_str()?.into(),
+            })
+        });
         rows.push(RegressionRow {
             case: case.id.clone(),
             baseline: a.status,
             candidate: b.status,
             candidate_receipt: id,
             first_failed_step,
+            first_failed_assertion,
         });
     }
     let regressed = rows
         .iter()
         .any(|row| row.baseline == BatchStatus::Succeeded && row.candidate == BatchStatus::Failed);
-    Ok((rows, regressed))
+    let coverage = RegressionCoverage {
+        baseline: old_plan.cases.len(),
+        compared: rows.len(),
+        unverified,
+    };
+    Ok((rows, regressed, coverage))
 }
 
 pub(super) fn run(command: BatchCommand) -> ExitCode {
@@ -1094,14 +1157,32 @@ pub(super) fn run(command: BatchCommand) -> ExitCode {
     } = &command
     {
         return match compare_regression(baseline, candidate) {
-            Ok((rows, regressed)) => {
+            Ok((rows, regressed, coverage)) => {
+                let complete = coverage.unverified.is_empty();
+                let status = if regressed {
+                    "regressed"
+                } else if !complete {
+                    "partial"
+                } else if rows.iter().any(|row| row.candidate == BatchStatus::Failed) {
+                    "known_failures"
+                } else {
+                    "passed"
+                };
                 let value = serde_json::json!({
                     "schema": "skilltape.dev/batch-regression/v1",
                     "regressed": regressed,
+                    "status": status,
+                    "coverage": coverage,
                     "cases": rows,
                 });
                 println!("{value}");
-                ExitCode::from(if regressed { 3 } else { 0 })
+                ExitCode::from(if regressed {
+                    3
+                } else if !complete {
+                    2
+                } else {
+                    0
+                })
             }
             Err(error) => {
                 eprintln!("Batch: {error}");

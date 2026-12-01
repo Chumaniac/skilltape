@@ -103,7 +103,9 @@ skilltape batch compare-regression old-batch new-batch
 ```
 
 Comparison checks input, assertion, executor, platform and limit bindings, validates saved Receipts and
-returns the candidate Receipt ID and any failed step. Exit 3 means a previously
-successful case failed. Exit 0 means no new failure of that form was observed;
-always inspect any failures listed in the result. Open the candidate workspace
+returns the candidate Receipt ID, first failed step and first failed assertion when present.
+The JSON lists baseline size, compared cases and cases left unverified. Exit 3 means a
+previously successful case failed, exit 2 also covers incomplete coverage, and exit 0
+means full coverage without a newly failing case. Existing failures remain visible
+under `known_failures`. Open the candidate workspace
 in Console to review its linked steps or failed assertions.
