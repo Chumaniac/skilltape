@@ -170,6 +170,17 @@ pub struct TapePackages {
     pub packages: Collection<TapePackage>,
 }
 
+/// Request-scoped evidence snapshot shared by readers that overlap its preparation.
+#[derive(Debug)]
+pub(crate) struct TapePackageSnapshot {
+    tape_id: String,
+    manifest_hash: String,
+    events_hash: String,
+    finished: bool,
+    event_count: u64,
+    ids: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct ReceiptSummary {
     pub id: String,
@@ -358,6 +369,13 @@ impl ConsoleReadModel {
         offset: usize,
         limit: usize,
     ) -> Result<TapePackages, ReadModelError> {
+        self.read_tape_package_page(&self.prepare_tape_packages(tape_id)?, offset, limit)
+    }
+
+    pub(crate) fn prepare_tape_packages(
+        &self,
+        tape_id: &str,
+    ) -> Result<TapePackageSnapshot, ReadModelError> {
         let store = self.checked_tape(tape_id)?;
         let manifest = store.read_manifest().map_err(map_tape_error)?;
         let events = store
@@ -430,11 +448,27 @@ impl ConsoleReadModel {
                 }
             }
         }
-        let total = ids.len();
+        Ok(TapePackageSnapshot {
+            tape_id: tape_id.to_owned(),
+            manifest_hash,
+            events_hash,
+            finished: manifest.finished_at_ms.is_some(),
+            event_count: manifest.event_count,
+            ids: ids.into_iter().collect(),
+        })
+    }
+
+    pub(crate) fn read_tape_package_page(
+        &self,
+        snapshot: &TapePackageSnapshot,
+        offset: usize,
+        limit: usize,
+    ) -> Result<TapePackages, ReadModelError> {
+        let total = snapshot.ids.len();
         let limit = limit.min(50);
         let mut items = Vec::new();
-        for id in ids.into_iter().skip(offset).take(limit) {
-            let path = self.find_skill(&id)?.join("compile.json");
+        for id in snapshot.ids.iter().skip(offset).take(limit) {
+            let path = self.find_skill(id)?.join("compile.json");
             let source = self
                 .bounded_stored_file(&path, 64 * 1024)
                 .and_then(|bytes| {
@@ -450,24 +484,24 @@ impl ConsoleReadModel {
                 });
             let (matches_tape, source_state) = match source {
                 Ok(source) => {
-                    let matches = manifest.finished_at_ms.is_some()
+                    let matches = snapshot.finished
                         && source.format == "skilltape.dev/tape-source/v1"
-                        && source.manifest_sha256 == manifest_hash
-                        && source.events_sha256 == events_hash
-                        && source.event_count == manifest.event_count;
+                        && source.manifest_sha256 == snapshot.manifest_hash
+                        && source.events_sha256 == snapshot.events_hash
+                        && source.event_count == snapshot.event_count;
                     (matches, if matches { "matched" } else { "different" })
                 }
                 Err(ReadModelError::NotFound) => (false, "unrecorded"),
                 Err(_) => (false, "unavailable"),
             };
             items.push(TapePackage {
-                id,
+                id: id.clone(),
                 matches_tape,
                 source_state,
             });
         }
         Ok(TapePackages {
-            tape_id: tape_id.into(),
+            tape_id: snapshot.tape_id.clone(),
             packages: collection(items, offset, limit, total),
         })
     }

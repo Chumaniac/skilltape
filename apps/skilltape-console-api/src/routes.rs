@@ -149,10 +149,10 @@ pub fn router(model: ConsoleReadModel) -> Router {
     router_with_static(model, None)
 }
 
-type PackageKey = (String, usize, usize);
-type PackageResult = Result<crate::read_model::TapePackages, ApiError>;
+type PackageSnapshotResult = Result<Arc<crate::read_model::TapePackageSnapshot>, ApiError>;
 type PackageFlights =
-    Arc<Mutex<HashMap<PackageKey, tokio::sync::watch::Receiver<Option<PackageResult>>>>>;
+    Arc<Mutex<HashMap<String, tokio::sync::watch::Receiver<Option<PackageSnapshotResult>>>>>;
+const MAX_PACKAGE_READERS: usize = 26;
 
 #[derive(Clone, Debug)]
 struct AppState {
@@ -161,6 +161,7 @@ struct AppState {
     inspections: Arc<tokio::sync::Semaphore>,
     package_waiters: Arc<tokio::sync::Semaphore>,
     package_flights: PackageFlights,
+    package_pages: Arc<tokio::sync::Semaphore>,
     replays: Arc<tokio::sync::Semaphore>,
     replay_waiters: Arc<tokio::sync::Semaphore>,
 }
@@ -202,8 +203,9 @@ pub fn router_with_static(model: ConsoleReadModel, static_root: Option<PathBuf>)
             model,
             static_root,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
-            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         })
@@ -333,7 +335,7 @@ async fn tape_packages(
     let _reader = Arc::clone(&state.package_waiters)
         .try_acquire_owned()
         .map_err(|_| packages_busy())?;
-    let key = (id, offset, limit);
+    let key = id;
     let mut result = {
         let mut flights = state
             .package_flights
@@ -344,14 +346,14 @@ async fn tape_packages(
         } else {
             // Canceled HTTP readers free their own slots without canceling other readers.
             // Limit distinct abandoned scans as well as the active HTTP population.
-            if flights.len() >= 26 {
+            if flights.len() >= MAX_PACKAGE_READERS {
                 return Err(packages_busy());
             }
             let (sender, receiver) = tokio::sync::watch::channel(None);
             flights.insert(key.clone(), receiver.clone());
             let state = state.clone();
             tokio::spawn(async move {
-                let value = inspect_package_page(&state, &key).await;
+                let value = prepare_package_snapshot(&state, &key).await;
                 if let Ok(mut flights) = state.package_flights.lock() {
                     flights.remove(&key);
                 }
@@ -365,22 +367,34 @@ async fn tape_packages(
         .borrow_and_update()
         .clone()
         .ok_or(ApiError::Internal)?;
-    observed.map(Json)
+    let snapshot = observed?;
+    let permit = wait_for_package_slot(&state.package_pages).await?;
+    let (page, _permit) = inspect(permit, move || {
+        state.model.read_tape_package_page(&snapshot, offset, limit)
+    })
+    .await?;
+    Ok(Json(page))
 }
 
-async fn inspect_package_page(state: &AppState, key: &PackageKey) -> PackageResult {
-    let permit = tokio::time::timeout(
+async fn wait_for_package_slot(
+    slots: &Arc<tokio::sync::Semaphore>,
+) -> Result<tokio::sync::OwnedSemaphorePermit, ApiError> {
+    tokio::time::timeout(
         std::time::Duration::from_millis(400),
-        Arc::clone(&state.inspections).acquire_owned(),
+        Arc::clone(slots).acquire_owned(),
     )
     .await
     .ok()
     .and_then(Result::ok)
-    .ok_or_else(packages_busy)?;
-    let (id, offset, limit) = key.clone();
+    .ok_or_else(packages_busy)
+}
+
+async fn prepare_package_snapshot(state: &AppState, id: &str) -> PackageSnapshotResult {
+    let permit = wait_for_package_slot(&state.inspections).await?;
+    let id = id.to_owned();
     let model = state.model.clone();
-    let (page, _permit) = inspect(permit, move || model.tape_packages(&id, offset, limit)).await?;
-    Ok(page)
+    let (snapshot, _permit) = inspect(permit, move || model.prepare_tape_packages(&id)).await?;
+    Ok(Arc::new(snapshot))
 }
 
 async fn skill_diff(
@@ -665,8 +679,9 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
-            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
@@ -694,8 +709,9 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
-            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };
@@ -720,8 +736,9 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
-            package_waiters: Arc::new(tokio::sync::Semaphore::new(26)),
+            package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
+            package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
             replays: Arc::new(tokio::sync::Semaphore::new(8)),
             replay_waiters: Arc::new(tokio::sync::Semaphore::new(32)),
         };

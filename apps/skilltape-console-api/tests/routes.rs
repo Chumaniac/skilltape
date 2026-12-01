@@ -855,16 +855,24 @@ async fn tape_package_discovery_matches_both_normalized_digests_and_bounds_metad
         serde_json::to_vec(&provenance).unwrap(),
     )
     .unwrap();
-    let model = ConsoleReadModel::new(&root).unwrap();
-    let response = router(model)
-        .oneshot(
-            Request::builder()
-                .uri("/api/v1/tapes/tape-b/packages?limit=50")
-                .body(Body::empty())
-                .unwrap(),
-        )
-        .await
-        .unwrap();
+    fs::create_dir_all(root.join("skills/second")).unwrap();
+    let api = router(ConsoleReadModel::new(&root).unwrap());
+    let request = |path| Request::builder().uri(path).body(Body::empty()).unwrap();
+    let (response, next_page) = tokio::join!(
+        api.clone()
+            .oneshot(request("/api/v1/tapes/tape-b/packages?limit=1")),
+        api.clone()
+            .oneshot(request("/api/v1/tapes/tape-b/packages?limit=1&offset=1")),
+    );
+    let next_page = next_page.unwrap();
+    assert_eq!(next_page.status(), StatusCode::OK);
+    let next_body: Value =
+        serde_json::from_slice(&to_bytes(next_page.into_body(), 1024 * 1024).await.unwrap())
+            .unwrap();
+    assert_eq!(next_body["offset"], 1);
+    assert_eq!(next_body["items"][0]["id"], "second");
+    assert_eq!(next_body["items"][0]["matches_tape"], false);
+    let response = response.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body: Value =
         serde_json::from_slice(&to_bytes(response.into_body(), 1024 * 1024).await.unwrap())
@@ -878,7 +886,7 @@ async fn tape_package_discovery_matches_both_normalized_digests_and_bounds_metad
         serde_json::to_vec(&changed).unwrap(),
     )
     .unwrap();
-    let response = router(ConsoleReadModel::new(&root).unwrap())
+    let response = api
         .oneshot(
             Request::builder()
                 .uri("/api/v1/tapes/tape-b/packages")
