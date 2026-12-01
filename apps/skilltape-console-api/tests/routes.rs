@@ -1024,6 +1024,53 @@ async fn receipt_library_filters_metadata_status_and_skill_digest_before_paging(
 }
 
 #[tokio::test]
+async fn receipt_index_refreshes_a_replaced_or_removed_source_and_rebuilds_cleanly() {
+    let (_temp, root) = fixture();
+    let path = root.join(".skilltape/receipts/index-refresh.json");
+    let save = |hash: char| {
+        fs::write(
+            &path,
+            serde_json::to_vec(&json!({
+                "schema": "skilltape.dev/receipt/v1",
+                "status": "succeeded",
+                "run_id": "c".repeat(64),
+                "skill_hash": hash.to_string().repeat(64)
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+    };
+    let read = |app: axum::Router, prefix: &'static str| async move {
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri(format!(
+                        "/api/v1/receipts?status=succeeded&skill_hash={prefix}"
+                    ))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        serde_json::from_slice::<Value>(&bytes).unwrap()
+    };
+    save('a');
+    let live = router(ConsoleReadModel::new(&root).unwrap());
+    let before = read(live.clone(), "aa").await;
+    assert_eq!(before["items"][0]["id"], "index-refresh");
+    save('b');
+    assert_eq!(read(live.clone(), "aa").await["total"], 0);
+    let refreshed = read(live.clone(), "bb").await;
+    assert_eq!(refreshed["items"][0]["id"], "index-refresh");
+    let rebuilt = router(ConsoleReadModel::new(&root).unwrap());
+    assert_eq!(refreshed, read(rebuilt, "bb").await);
+    fs::remove_file(path).unwrap();
+    assert_eq!(read(live, "bb").await["total"], 0);
+}
+
+#[tokio::test]
 async fn receipt_library_discovers_saved_files_without_sidecars_or_execution() {
     let (_temp, root) = fixture();
     let file = root.join(".skilltape/receipts/run-a.json");

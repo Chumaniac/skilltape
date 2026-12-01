@@ -153,12 +153,16 @@ type PackageSnapshotResult = Result<Arc<crate::read_model::TapePackageSnapshot>,
 type PackageFlights =
     Arc<Mutex<HashMap<String, tokio::sync::watch::Receiver<Option<PackageSnapshotResult>>>>>;
 const MAX_PACKAGE_READERS: usize = 26;
+const MAX_FILTERED_RECEIPT_READERS: usize = 24;
+const FILTERED_RECEIPT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
 
 #[derive(Clone, Debug)]
 struct AppState {
     model: ConsoleReadModel,
     static_root: Option<PathBuf>,
     inspections: Arc<tokio::sync::Semaphore>,
+    receipt_waiters: Arc<tokio::sync::Semaphore>,
+    receipt_reader: Arc<tokio::sync::Semaphore>,
     package_waiters: Arc<tokio::sync::Semaphore>,
     package_flights: PackageFlights,
     package_pages: Arc<tokio::sync::Semaphore>,
@@ -203,6 +207,8 @@ pub fn router_with_static(model: ConsoleReadModel, static_root: Option<PathBuf>)
             model,
             static_root,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
             package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
             package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
@@ -411,6 +417,13 @@ async fn run_document(
     Ok(Json(state.model.run(&run_id)?))
 }
 
+fn receipt_inspection_busy() -> ApiError {
+    ApiError::Unavailable {
+        code: "inspection_busy",
+        message: "Filtered receipt searches are busy. Retry after they finish.",
+    }
+}
+
 async fn list_receipts(
     State(state): State<AppState>,
     Query(query): Query<ReceiptQuery>,
@@ -424,7 +437,29 @@ async fn list_receipts(
             message: "Use a recorded Receipt status and up to 64 lowercase hexadecimal fingerprint characters",
         });
     }
-    let permit = inspection_permit(&state)?;
+    let filtered = !status.is_empty() || !skill_hash.is_empty();
+    let _waiter = if !filtered {
+        None
+    } else {
+        Some(
+            Arc::clone(&state.receipt_waiters)
+                .try_acquire_owned()
+                .map_err(|_| receipt_inspection_busy())?,
+        )
+    };
+    let permit = if filtered {
+        // Use a separate queue for the shared index. Canceled requests release
+        // their waiting slot, while the blocking filesystem read owns its permit.
+        tokio::time::timeout(
+            FILTERED_RECEIPT_WAIT,
+            Arc::clone(&state.receipt_reader).acquire_owned(),
+        )
+        .await
+        .map_err(|_| receipt_inspection_busy())?
+        .map_err(|_| ApiError::Internal)?
+    } else {
+        inspection_permit(&state)?
+    };
     let (result, _permit) = inspect(permit, move || {
         state
             .model
@@ -678,6 +713,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
             package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
             package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
@@ -708,6 +745,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
             package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
             package_pages: Arc::new(tokio::sync::Semaphore::new(4)),
@@ -735,6 +774,8 @@ mod inspection_tests {
             model: ConsoleReadModel::new(root.path()).unwrap(),
             static_root: None,
             inspections: Arc::new(tokio::sync::Semaphore::new(2)),
+            receipt_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_FILTERED_RECEIPT_READERS)),
+            receipt_reader: Arc::new(tokio::sync::Semaphore::new(1)),
             package_waiters: Arc::new(tokio::sync::Semaphore::new(MAX_PACKAGE_READERS)),
             package_flights: Arc::default(),
             package_pages: Arc::new(tokio::sync::Semaphore::new(4)),

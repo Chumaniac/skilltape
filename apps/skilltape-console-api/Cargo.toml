@@ -12,6 +12,7 @@ name = "skilltape-console-api"
 path = "src/main.rs"
 
 [dependencies]
+rusqlite = { version = "=0.43.0", features = ["bundled"] }
 axum.workspace = true
 clap.workspace = true
 serde.workspace = true

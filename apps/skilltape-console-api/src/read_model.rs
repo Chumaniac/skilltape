@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -13,6 +14,10 @@ use thiserror::Error;
 #[path = "verify_attempts.rs"]
 mod verify_attempts;
 pub use verify_attempts::VerifyAttemptView;
+
+#[path = "receipt_index.rs"]
+mod receipt_index;
+use receipt_index::ReceiptIndex;
 
 pub const CONSOLE_SCHEMA_V1: &str = "skilltape.dev/console/v1";
 pub const WORKSPACE_ID: &str = "default";
@@ -41,6 +46,7 @@ const REQUIRED_PACKAGE_FILES: [&str; 6] = [
 #[derive(Clone, Debug)]
 pub struct ConsoleReadModel {
     root: PathBuf,
+    receipt_index: Arc<Mutex<Option<ReceiptIndex>>>,
 }
 
 #[derive(Debug, Error)]
@@ -215,7 +221,10 @@ impl ConsoleReadModel {
         let root = root
             .canonicalize()
             .map_err(|_| ReadModelError::InvalidRoot)?;
-        Ok(Self { root })
+        Ok(Self {
+            root,
+            receipt_index: Arc::new(Mutex::new(ReceiptIndex::new().ok())),
+        })
     }
 
     pub fn root(&self) -> &Path {
@@ -666,6 +675,21 @@ impl ConsoleReadModel {
             }
         }
         let filtered = !status.is_empty() || !skill_hash.is_empty();
+        if filtered {
+            let cached = (|| {
+                self.receipt_index
+                    .lock()
+                    .ok()?
+                    .as_mut()?
+                    .page(&root, &ids, offset, limit, status, skill_hash, |id| {
+                        self.receipt_summary(&root, id)
+                    })
+                    .ok()
+            })();
+            if let Some((items, total)) = cached {
+                return Ok(collection(items, offset, limit, total));
+            }
+        }
         let mut total = if filtered { 0 } else { ids.len() };
         let mut items = Vec::new();
         for (index, id) in ids.into_iter().enumerate() {
@@ -674,58 +698,7 @@ impl ConsoleReadModel {
             if !filtered && (index < offset || index >= offset.saturating_add(limit)) {
                 continue;
             }
-            let mut row = ReceiptSummary {
-                id: id.clone(),
-                metadata_state: "unavailable",
-                status: None,
-                skill_hash: None,
-                run_id: None,
-                bytes: None,
-                modified_at_ms: None,
-            };
-            if let Ok((bytes, metadata)) =
-                self.bounded_stored_file_info(&root.join(format!("{id}.json")), 64 * 1024)
-            {
-                row.bytes = Some(bytes.len());
-                row.modified_at_ms = metadata
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .and_then(|d| u64::try_from(d.as_millis()).ok());
-                if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
-                    let hash = |key: &str| {
-                        value
-                            .get(key)
-                            .and_then(Value::as_str)
-                            .filter(|s| {
-                                s.len() == 64
-                                    && s.bytes()
-                                        .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-                            })
-                            .map(str::to_owned)
-                    };
-                    if value.get("schema").and_then(Value::as_str)
-                        == Some("skilltape.dev/receipt/v1")
-                    {
-                        row.status = value
-                            .get("status")
-                            .and_then(Value::as_str)
-                            .filter(|s| {
-                                matches!(
-                                    *s,
-                                    "succeeded" | "run_failed" | "assertion_failed" | "cancelled"
-                                )
-                            })
-                            .map(str::to_owned);
-                        row.skill_hash = hash("skill_hash");
-                        row.run_id = hash("run_id");
-                        if row.status.is_some() && row.skill_hash.is_some() && row.run_id.is_some()
-                        {
-                            row.metadata_state = "available";
-                        }
-                    }
-                }
-            }
+            let row = self.receipt_summary(&root, &id);
             if filtered {
                 let available = row.metadata_state == "available";
                 let status_matches = status.is_empty()
@@ -752,6 +725,59 @@ impl ConsoleReadModel {
             }
         }
         Ok(collection(items, offset, limit, total))
+    }
+
+    fn receipt_summary(&self, root: &Path, id: &str) -> ReceiptSummary {
+        let mut row = ReceiptSummary {
+            id: id.to_owned(),
+            metadata_state: "unavailable",
+            status: None,
+            skill_hash: None,
+            run_id: None,
+            bytes: None,
+            modified_at_ms: None,
+        };
+        if let Ok((bytes, metadata)) =
+            self.bounded_stored_file_info(&root.join(format!("{id}.json")), 64 * 1024)
+        {
+            row.bytes = Some(bytes.len());
+            row.modified_at_ms = metadata
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .and_then(|d| u64::try_from(d.as_millis()).ok());
+            if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
+                let hash = |key: &str| {
+                    value
+                        .get(key)
+                        .and_then(Value::as_str)
+                        .filter(|s| {
+                            s.len() == 64
+                                && s.bytes()
+                                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+                        })
+                        .map(str::to_owned)
+                };
+                if value.get("schema").and_then(Value::as_str) == Some("skilltape.dev/receipt/v1") {
+                    row.status = value
+                        .get("status")
+                        .and_then(Value::as_str)
+                        .filter(|s| {
+                            matches!(
+                                *s,
+                                "succeeded" | "run_failed" | "assertion_failed" | "cancelled"
+                            )
+                        })
+                        .map(str::to_owned);
+                    row.skill_hash = hash("skill_hash");
+                    row.run_id = hash("run_id");
+                    if row.status.is_some() && row.skill_hash.is_some() && row.run_id.is_some() {
+                        row.metadata_state = "available";
+                    }
+                }
+            }
+        }
+        row
     }
 
     pub fn receipt(&self, receipt_id: &str) -> Result<StoredDocument, ReadModelError> {
