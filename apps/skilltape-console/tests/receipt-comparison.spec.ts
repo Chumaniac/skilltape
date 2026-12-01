@@ -55,3 +55,53 @@ test('different package conditions are explicit on a narrow screen',async({page}
  await expect(result).toContainText("技能包发生变化")
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
+
+test('a failed receipt finds a reference and shows changed evidence after a retry',async({page})=>{
+ let reads=0
+ await page.route('**/api/v1/receipts/after',route=>route.fulfill({json:{
+  schema:'skilltape.dev/receipt/v1',id:'after',
+  document:{schema:'skilltape.dev/receipt/v1',run_id:digest,skill_hash:digest,status:'assertion_failed',steps:[],assertions:[],policy_decisions:[]},
+ }}))
+ await page.route('**/api/v1/receipts?*',route=>{
+  const query=new URL(route.request().url()).searchParams
+  expect(query.get('status')).toBe('succeeded')
+  expect(query.get('skill_hash')).toBe(digest)
+  return route.fulfill({json:{schema:'skilltape.dev/console/v1',items:[
+   {id:'before',metadata_state:'available',status:'succeeded',skill_hash:digest,run_id:digest,bytes:100,modified_at_ms:null},
+  ],offset:0,limit:50,total:1,next_offset:null}})
+ })
+ await page.route('**/api/v1/receipt-comparisons?*',route=>{
+  reads++
+  return reads===1?route.fulfill({status:503,json:{error:{code:'busy'}}}):route.fulfill({json:comparison()})
+ })
+ await page.goto('/#receipt?run=after')
+ const quick=page.getByRole('region',{name:'定位新增失败'})
+ await quick.getByRole('button',{name:'找成功记录'}).click()
+ await expect(quick.getByRole('alert')).toBeVisible()
+ await quick.getByRole('button',{name:'与 before 比较'}).click()
+ await expect(quick.getByRole('heading',{name:'记录中的结果变化'})).toBeFocused()
+ await expect(quick.getByRole('heading',{name:'优先核对新增的非成功结果'})).toBeVisible()
+ await expect(quick.getByText('output.txt',{exact:true}).first()).toBeVisible()
+ expect(reads).toBe(2)
+})
+
+test('several successful records require an explicit reference choice', async({page})=>{
+ let comparisons=0
+ await page.route('**/api/v1/receipts/after',route=>route.fulfill({json:{
+  schema:'skilltape.dev/receipt/v1',id:'after',
+  document:{schema:'skilltape.dev/receipt/v1',run_id:digest,skill_hash:digest,status:'assertion_failed',steps:[],assertions:[],policy_decisions:[]},
+ }}))
+ await page.route('**/api/v1/receipts?*',route=>route.fulfill({json:{
+  schema:'skilltape.dev/console/v1',items:['older','before'].map(id=>({id,metadata_state:'available',status:'succeeded',skill_hash:digest,run_id:digest,bytes:100,modified_at_ms:null})),
+  offset:0,limit:50,total:2,next_offset:null,
+ }}))
+ await page.route('**/api/v1/receipt-comparisons?*',route=>{comparisons++;return route.fulfill({json:comparison()})})
+ await page.goto('/#receipt?run=after')
+ const quick=page.getByRole('region',{name:'定位新增失败'})
+ await quick.getByRole('button',{name:'找成功记录'}).click()
+ await expect(quick.getByRole('button',{name:'与 older 比较'})).toBeVisible()
+ expect(comparisons).toBe(0)
+ await quick.getByRole('button',{name:'与 before 比较'}).click()
+ await expect(quick.getByRole('heading',{name:'记录中的结果变化'})).toBeFocused()
+ expect(comparisons).toBe(1)
+})

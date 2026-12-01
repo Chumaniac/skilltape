@@ -1,4 +1,4 @@
-import {ReceiptLibrary} from './ReceiptLibrary'
+import {CompareFailedReceipt, ReceiptLibrary} from './ReceiptLibrary'
 import { RunConditions } from './RunConditions'
 
 import { useEffect, useRef, useState } from 'react'
@@ -48,7 +48,8 @@ function ReceiptPicker({ receiptId, onOpen }: { receiptId: string; onOpen: (id: 
 }
 
 export function ReceiptViewPage({ receiptId = '', skillId = '' }: ReceiptViewProps) {
-  const [receipt, setReceipt] = useState<Receipt | null>(null)
+  const [loaded, setLoaded] = useState<{id:string;receipt:Receipt} | null>(null)
+  const receipt = loaded?.id===receiptId ? loaded.receipt : null
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [reload, setReload] = useState(0)
@@ -71,7 +72,7 @@ export function ReceiptViewPage({ receiptId = '', skillId = '' }: ReceiptViewPro
     setFailedOnly(false)
     setStepPage(0); setCheckPage(0); setPolicyPage(0)
     getReceipt(receiptId, controller.signal)
-      .then((stored) => { if (!controller.signal.aborted) setReceipt(stored.document) })
+      .then((stored) => { if (!controller.signal.aborted) setLoaded({id:receiptId,receipt:stored.document}) })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
           setError(reason instanceof Error ? reason.message : "无法读取验证凭据。")
@@ -135,6 +136,7 @@ export function ReceiptViewPage({ receiptId = '', skillId = '' }: ReceiptViewPro
         <div><h2>{nextStep.title}</h2><p>{nextStep.detail}</p></div>
         <button className="button" type="button" onClick={openReview}>{nextStep.action}</button>
       </section>
+      {['run_failed','assertion_failed'].includes(receipt.status)?<CompareFailedReceipt key={receiptId+':'+reload} id={receiptId} receipt={receipt}/>:null}
       <div className="receipt-run-details">
         <p className="receipt-run-id"><span>运行 ID</span><code>{receipt.run_id}</code></p>
         <dl className="receipt-facts">
