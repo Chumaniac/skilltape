@@ -7,7 +7,7 @@ test('native explicit saves survive another window while browser retention stays
   await first.goto('/#task')
   await first.getByRole('button', { name: "计算差异", exact: true }).click()
   await first.getByRole('button', { name: "保存记录", exact: true }).click()
-  await expect(first.getByRole('status')).toHaveText("已保存到本应用。")
+  await expect(first.getByRole('button', { name: "已保存本次结果", exact: true })).toBeDisabled()
   expect(await first.evaluate(k => localStorage.getItem(k), key)).not.toBeNull()
   expect(await first.evaluate(k => sessionStorage.getItem(k), key)).toBeNull()
   await first.close()

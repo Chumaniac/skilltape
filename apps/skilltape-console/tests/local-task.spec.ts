@@ -4,8 +4,8 @@ test.use({ locale: "en-US" });
 const key = "skilltape.local-reconciliation.v1";
 test("CSV import previews duplicate and invalid rows and preserves source lines", async ({ page }) => {
   await page.goto("/#task");
-  await page.getByText("导入 CSV", { exact: true }).click();
-  const picker = page.getByLabel("选择清单 CSV");
+  await page.getByText("导入清单", { exact: true }).click();
+  const picker = page.getByLabel("选择 CSV 文件", { exact: true });
   const upload = (body: string) => picker.setInputFiles({
     name: "inventory.csv",
     mimeType: "text/csv",
@@ -13,12 +13,12 @@ test("CSV import previews duplicate and invalid rows and preserves source lines"
   });
   await upload('"纸,蓝",5,3\r\n\r\n"纸,蓝",1000000001,4\r\n');
   await expect(page.getByText(/第 4 行.*数量/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "采用清单" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "使用清单" })).toBeDisabled();
   await expect(page.getByLabel("物品名称 1", { exact: true })).toHaveValue("笔记本");
 
   await upload('"纸,蓝",5,3\r\n\r\n"纸,蓝",1,2\r\n=cost,2,1\r\n');
-  await expect(page.getByText(/1 种物品出现多次/)).toBeVisible();
-  await page.getByRole("button", { name: "采用清单" }).click();
+  await expect(page.getByText(/合并同名物品/)).toBeVisible();
+  await page.getByRole("button", { name: "使用清单" }).click();
   await page.getByRole("button", { name: "计算差异", exact: true }).click();
   await expect(page.getByRole("row", { name: /纸,蓝/ })).toContainText("2、4");
 

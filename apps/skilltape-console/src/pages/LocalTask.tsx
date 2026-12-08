@@ -74,7 +74,7 @@ export function LocalTaskPage() {
     [result, setResult] = useState<Result | null>(null),
     [savedCalculation, setSavedCalculation] = useState<Saved | null>(null),
     [message, setMessage] = useState(initial.error),
-    [csv, setCsv] = useState<ReturnType<typeof previewReconciliationCsv> | null>(null),
+    [csv, setCsv] = useState<(ReturnType<typeof previewReconciliationCsv> & { name: string }) | null>(null),
     [csvError, setCsvError] = useState(""),
     [csvSource, setCsvSource] = useState<CsvSource | null>(null),
     [busy, setBusy] = useState(false),
@@ -119,7 +119,7 @@ export function LocalTaskPage() {
       } catch {
         throw Error("请选择 UTF-8 编码的 CSV 文件。");
       }
-      setCsv(previewReconciliationCsv(content));
+      setCsv({ ...previewReconciliationCsv(content), name: file.name });
     } catch (error) {
       if (id === csvGeneration.current) setCsvError(error instanceof Error ? error.message : "无法读取 CSV。");
     }
@@ -131,7 +131,7 @@ export function LocalTaskPage() {
       setCsvError("清单转换后超过 256 KB，请拆成较小的清单。");
       return;
     }
-    if (unsaved && !window.confirm("用 CSV 清单替换未保存的输入和结果？")) return;
+    if (unsaved && !window.confirm("替换当前未保存的清单和结果？")) return;
     setInput(serialized);
     setFormRows(formRowsFor(csv.request));
     setCsvSource({ request: csv.request, lines: csv.lines });
@@ -140,7 +140,7 @@ export function LocalTaskPage() {
     setResult(null);
     setFailed(false);
     setJsonMode(false);
-    setMessage("CSV 已填入，尚未计算。修改输入后将清除 CSV 原行。");
+    setMessage("");
   }
   function editRows(next: FormRow[]) {
     setCsvSource(null);
@@ -254,7 +254,7 @@ export function LocalTaskPage() {
       setHistory(next);
       setSavedCalculation(record);
       setUnsaved(false);
-      setMessage(nativeWorkspace() ? "已保存到本应用。" : "已保存到本标签页，关闭前请导出。");
+      setMessage(nativeWorkspace() ? "" : "关闭标签页前请导出要保留的记录。");
     } catch (e) {
       setMessage(
         e instanceof Error
@@ -274,13 +274,13 @@ export function LocalTaskPage() {
         <h1>核对数量</h1>
       </header>
       <nav className="task-stage-nav" aria-label="数量核对工作区">
-        <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}><span>01</span> 编辑清单</button>
-        <button type="button" aria-pressed={view === 'result'} aria-controls="task-result-panel" onClick={() => openView('result')}><span>02</span> 复核差异</button>
-        <button type="button" aria-pressed={view === 'history'} aria-controls="task-history-panel" onClick={() => openView('history')}><span>03</span> 保存记录</button>
+        <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}>编辑清单</button>
+        <button type="button" aria-pressed={view === 'result'} aria-controls="task-result-panel" onClick={() => openView('result')}>复核差异</button>
+        <button type="button" aria-pressed={view === 'history'} aria-controls="task-history-panel" onClick={() => openView('history')}>保存记录</button>
       </nav>
       <div className="local-task-grid">
         <section id="task-input-panel" className="task-panel task-input-panel">
-          <div className="task-section-heading"><h2 id="task-input-heading" tabIndex={-1}>1. 输入</h2>
+          <div className="task-section-heading"><h2 id="task-input-heading" tabIndex={-1}>清单</h2>
           <button
             disabled={busy}
             onClick={loadExample}
@@ -288,23 +288,23 @@ export function LocalTaskPage() {
             填入示例
           </button></div>
           <details>
-            <summary>导入 CSV</summary>
-            <p>选择 UTF-8 文件。表头为「{csvHeader}」，最多 1,000 行。</p>
-            <label htmlFor="reconciliation-csv">选择清单 CSV</label>
-            <input id="reconciliation-csv" type="file" accept=".csv,text/csv" disabled={busy}
+            <summary>导入清单</summary>
+            <p id="reconciliation-csv-format">表头为「{csvHeader}」，最多 1,000 行。</p>
+            <input id="reconciliation-csv" className="task-csv-file" aria-describedby="reconciliation-csv-format" type="file" accept=".csv,text/csv" disabled={busy}
               onChange={event => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 void loadCsv(file);
               }} />
+            <label htmlFor="reconciliation-csv" className="button task-csv-picker">选择 CSV 文件</label>
             {csvError && <p role="alert">{csvError}</p>}
-            {csv && <div>
-              <p>{csv.lines.length} 条可用记录，{csv.duplicates.length} 种物品出现多次。</p>
-              {csv.duplicates.length > 0 && <p>核对时将汇总同名物品：{csv.duplicates.slice(0, 8).join("、")}{csv.duplicates.length > 8 ? "…" : ""}。</p>}
-              {csv.issues.length > 0 && <p role="alert">发现 {csv.issues.length} 处问题。请修正文件后重新选择。</p>}
+            <div aria-live="polite">{csv && <>
+              <p className="task-csv-preview">{csv.name} · {csv.lines.length} 行可导入</p>
+              {csv.duplicates.length > 0 && <p>合并同名物品：{csv.duplicates.slice(0, 8).join("、")}{csv.duplicates.length > 8 ? "…" : ""}。</p>}
+              {csv.issues.length > 0 && <p>有 {csv.issues.length} 处问题，请修正后重选文件。</p>}
               {csv.issues.length > 0 && <ul>{csv.issues.slice(0, 10).map(issue => <li key={issue}>{issue}</li>)}</ul>}
-              <button type="button" disabled={busy || csv.issues.length > 0} onClick={adoptCsv}>采用清单</button>
-            </div>}
+              <button type="button" disabled={busy || csv.issues.length > 0} onClick={adoptCsv}>使用清单</button>
+            </>}</div>
           </details>
           <div className="task-actions task-view-switch" role="group" aria-label="输入格式">
             <button
@@ -441,7 +441,7 @@ export function LocalTaskPage() {
           </button>
         </section>
         <section id="task-result-panel" className="task-panel task-result-panel">
-          <h2 id="task-result-heading" tabIndex={-1}>2. 结果</h2>
+          <h2 id="task-result-heading" tabIndex={-1}>结果</h2>
           <p role="status">
             {message}
           </p>
@@ -450,11 +450,7 @@ export function LocalTaskPage() {
               <div className="task-totals" data-balanced={result.balanced}>
                 <span className="task-result-symbol" aria-hidden="true">{result.balanced ? '=' : 'Δ'}</span>
                 <strong>{result.rows.length} 种物品</strong>
-                <span>
-                  {result.rows.filter((r) => r.difference !== 0).length}{" "}
-                  项差异
-                </span>
-                {result.balanced && <span>数量一致</span>}
+                <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
               </div>
               <div className="task-table-toolbar"><label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences} onChange={event => setOnlyDifferences(event.target.checked)} />仅看差异</label></div>
               <div className="task-table">
@@ -465,7 +461,7 @@ export function LocalTaskPage() {
                       <th>应有数量</th>
                       <th>实收数量</th>
                       <th>差异</th>
-                      {originalLines && <th>CSV 原行</th>}
+                      {originalLines && <th>原始行号</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -508,24 +504,15 @@ export function LocalTaskPage() {
                 <button
                   onClick={exportRequest}
                 >
-                  导出任务输入
+                  导出输入 JSON
                 </button>
               </div>
-              <details>
-                <summary>接入本机采集流程</summary>
-                <p>
-                  使用导出的 request.json 创建对账任务，核对输入后再执行采集与验证。页面中的数量计算不会生成验证凭据。
-                </p>
-                <code>
-                  skilltape starter new reconcile --request request.json --output NEW_TASK_DIRECTORY
-                </code>
-              </details>
             </>
           ) : <div className="task-result-empty"><svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><rect x="17" y="10" width="86" height="78" rx="10"/><path d="M17 32h86M46 32v56M74 32v56M17 52h86M17 70h86"/></svg>{failed && <strong>当前输入尚不能读取</strong>}<p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。" : "计算后在这里显示差异。"}</p>{failed && <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>}</div>}
         </section>
       </div>
       <section id="task-history-panel" className="task-panel task-history-panel">
-        <h2 id="task-history-heading" tabIndex={-1}>{nativeWorkspace() ? "3. 本应用保存的记录" : "3. 本标签页保存的记录"}</h2>
+        <h2 id="task-history-heading" tabIndex={-1}>保存的记录</h2>
         {!nativeWorkspace() && <p>关闭标签页后记录会清空，需要保留请先导出。</p>}
         {history.length ? (
           history.map((item) => (
