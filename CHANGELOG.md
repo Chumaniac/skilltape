@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preview quantity lists imported from CSV, correct invalid rows before replacing a draft, and include the source row numbers when exporting differences.
+
 - Shorten the quantity page: remove the first-use guide and repeated hints, and rename the export and save buttons.
 - Add a dark appearance to the online quantity page: it follows the system setting, and a button in the header switches it. The installed Console keeps its light appearance.
 - Calculate with Ctrl/⌘ + Enter on the quantity page, and save a record when the page is served from a host without HTTPS.

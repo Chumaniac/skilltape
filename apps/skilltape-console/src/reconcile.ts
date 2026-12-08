@@ -7,7 +7,11 @@ export interface Request {
   received: Quantity[];
 }
 // The largest quantity one row may hold.
-const rowLimit = 1_000_000_000;
+export const rowLimit = 1_000_000_000;
+const utf8 = new TextEncoder();
+export const validItem = (item: unknown): item is string =>
+  typeof item === "string" && !!item.trim() &&
+  utf8.encode(item).length <= 128 && !/[\u0000-\u001f\u007f]/.test(item);
 export function reconcile(value: unknown) {
   if (!value || typeof value !== "object")
     throw Error("请使用包含 expected 和 received 列表的对象。");
@@ -28,10 +32,7 @@ export function reconcile(value: unknown) {
     for (const row of request[side]) {
       if (
         !row ||
-        typeof row.item !== "string" ||
-        !row.item.trim() ||
-        new TextEncoder().encode(row.item).length > 128 ||
-        /[\u0000-\u001f\u007f]/.test(row.item) ||
+        !validItem(row.item) ||
         !Number.isSafeInteger(row.quantity) ||
         row.quantity < 0 ||
         row.quantity > rowLimit

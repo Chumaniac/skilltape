@@ -2,6 +2,38 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 test.use({ locale: "en-US" });
 const key = "skilltape.local-reconciliation.v1";
+test("CSV import previews duplicate and invalid rows and preserves source lines", async ({ page }) => {
+  await page.goto("/#task");
+  await page.getByText("导入 CSV", { exact: true }).click();
+  const picker = page.getByLabel("选择清单 CSV");
+  const upload = (body: string) => picker.setInputFiles({
+    name: "inventory.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("\uFEFF物品,应有数量,实收数量\r\n" + body),
+  });
+  await upload('"纸,蓝",5,3\r\n\r\n"纸,蓝",1000000001,4\r\n');
+  await expect(page.getByText(/第 4 行.*数量/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "采用清单" })).toBeDisabled();
+  await expect(page.getByLabel("物品名称 1", { exact: true })).toHaveValue("笔记本");
+
+  await upload('"纸,蓝",5,3\r\n\r\n"纸,蓝",1,2\r\n=cost,2,1\r\n');
+  await expect(page.getByText(/1 种物品出现多次/)).toBeVisible();
+  await page.getByRole("button", { name: "采用清单" }).click();
+  await page.getByRole("button", { name: "计算差异", exact: true }).click();
+  await expect(page.getByRole("row", { name: /纸,蓝/ })).toContainText("2、4");
+
+  await page.getByRole("button", { name: "保存记录", exact: true }).click();
+  await page.reload();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "打开", exact: true }).click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出 CSV", exact: true }).click();
+  const output = await readFile((await (await pending).path())!, "utf8");
+  expect(output).toContain('物品,应有数量,实收数量,差异,CSV 原行');
+  expect(output).toContain('"纸,蓝",6,5,-1,"2、4"');
+  expect(output).toContain('"\'=cost",2,1,-1,"5"');
+});
+
 test("local reconciliation saves, restores and exports a calculation without a Receipt", async ({
   page,
 }) => {
