@@ -50,8 +50,7 @@ skip a security gate to make an implementation pass.
   Receipt contents, or raw command output.
 - Preserve schema versioning, workspace-relative path rules, redaction, and
   no-overwrite behavior.
-- Treat controller fallback reports as implementation history, not independent
-  review approval; request a fresh review for security-sensitive changes.
+- Request a fresh review for security-sensitive changes.
 - Use `SECURITY.md` for vulnerability reports rather than public exploit details.
 
 ## English documentation
@@ -64,7 +63,7 @@ Markdown link audit described in that guide before opening a pull request.
 
 ## Documentation and release changes
 
-Update the README, the relevant guide, CHANGELOG, and release-readiness evidence
+Update the README, the relevant guide, and CHANGELOG
 when user-facing behavior or platform prerequisites change. Release archives
 must be produced with `scripts/package_release.py`; do not hand-edit an archive
 or publish without checksums.
