@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Shorten the quantity page: remove the first-use guide and repeated hints, and rename the export and save buttons.
+
 ## 0.5.2 — 2026-11-19
 
 - Use directory-entry type metadata while preserving link, identifier and bounded snapshot checks in Console inventories and export.
