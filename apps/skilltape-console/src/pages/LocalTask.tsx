@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { editorRows, example, reconcile, type Request } from "../reconcile";
+import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
 type FormRow = { item: string; expected: string; received: string };
 const formRowsFor = (request: Request): FormRow[] =>
   editorRows(request).map((r) => ({
@@ -8,7 +9,8 @@ const formRowsFor = (request: Request): FormRow[] =>
     received: String(r.received),
   }));
 type Result = ReturnType<typeof reconcile>;
-type Saved = { id: string; at: string; input: Request; result: Result };
+type CsvSource = { request: Request; lines: number[] };
+type Saved = { id: string; at: string; input: Request; result: Result; csvLines?: number[] };
 const key = "skilltape.local-reconciliation.v1";
 const nativeWorkspace = () => typeof window !== "undefined" && (window as Window & { __NATIVE_WORKSPACE__?: boolean }).__NATIVE_WORKSPACE__ === true;
 // Native saves survive application restarts; browser retention remains session-only.
@@ -31,7 +33,11 @@ function read() {
         typeof item.id !== "string" ||
         !item.id || ids.has(item.id) || item.id.length > 64 ||
         !Number.isFinite(Date.parse(item.at)) ||
-        JSON.stringify(reconcile(item.input)) !== JSON.stringify(item.result)
+        JSON.stringify(reconcile(item.input)) !== JSON.stringify(item.result) ||
+        (item.csvLines !== undefined && (!Array.isArray(item.csvLines) ||
+          item.csvLines.length !== item.input.expected.length ||
+          (item.csvLines as number[]).some((line, index, all) => !Number.isSafeInteger(line) ||
+            line < 2 || line > csvByteLimit || (index > 0 && line <= all[index - 1]))))
       )
         throw Error();
       ids.add(item.id);
@@ -68,11 +74,26 @@ export function LocalTaskPage() {
     [result, setResult] = useState<Result | null>(null),
     [savedCalculation, setSavedCalculation] = useState<Saved | null>(null),
     [message, setMessage] = useState(initial.error),
+    [csv, setCsv] = useState<ReturnType<typeof previewReconciliationCsv> | null>(null),
+    [csvError, setCsvError] = useState(""),
+    [csvSource, setCsvSource] = useState<CsvSource | null>(null),
     [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false),
     [unsaved, setUnsaved] = useState(false),
     [view, setView] = useState<'input' | 'result' | 'history'>('input'),
-    generation = useRef(0);
+    generation = useRef(0),
+    csvGeneration = useRef(0);
+  const originalLines = useMemo(() => {
+    if (!csvSource) return null;
+    const byItem = new Map<string, number[]>();
+    csvSource.request.expected.forEach(({item}, index) => {
+      const line = csvSource.lines[index];
+      const existing = byItem.get(item);
+      if (existing) existing.push(line);
+      else byItem.set(item, [line]);
+    });
+    return byItem;
+  }, [csvSource]);
   function openView(next: 'input' | 'result' | 'history') {
     setView(next);
     requestAnimationFrame(() => document.getElementById('task-' + next + '-heading')?.focus());
@@ -82,8 +103,47 @@ export function LocalTaskPage() {
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   }, [unsaved]);
-  useEffect(() => () => { generation.current += 1; }, []);
+  useEffect(() => () => { generation.current += 1; csvGeneration.current += 1; }, []);
+  async function loadCsv(file?: File) {
+    const id = ++csvGeneration.current;
+    setCsv(null);
+    setCsvError("");
+    if (!file) return;
+    try {
+      if (file.size > csvByteLimit) throw Error("CSV 文件不得超过 256 KB。");
+      const bytes = await file.arrayBuffer();
+      if (id !== csvGeneration.current) return;
+      let content: string;
+      try {
+        content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        throw Error("请选择 UTF-8 编码的 CSV 文件。");
+      }
+      setCsv(previewReconciliationCsv(content));
+    } catch (error) {
+      if (id === csvGeneration.current) setCsvError(error instanceof Error ? error.message : "无法读取 CSV。");
+    }
+  }
+  function adoptCsv() {
+    if (!csv || csv.issues.length || busy) return;
+    const serialized = JSON.stringify(csv.request);
+    if (new TextEncoder().encode(serialized).length > csvByteLimit) {
+      setCsvError("清单转换后超过 256 KB，请拆成较小的清单。");
+      return;
+    }
+    if (unsaved && !window.confirm("用 CSV 清单替换未保存的输入和结果？")) return;
+    setInput(serialized);
+    setFormRows(formRowsFor(csv.request));
+    setCsvSource({ request: csv.request, lines: csv.lines });
+    setCsv(null);
+    setUnsaved(true);
+    setResult(null);
+    setFailed(false);
+    setJsonMode(false);
+    setMessage("CSV 已填入，尚未计算。修改输入后将清除 CSV 原行。");
+  }
   function editRows(next: FormRow[]) {
+    setCsvSource(null);
     setUnsaved(true);
     setFormRows(next);
     const number = (v: string) => (v.trim() === "" ? null : Number(v));
@@ -110,6 +170,7 @@ export function LocalTaskPage() {
   function loadExample() {
     if (unsaved && !window.confirm("用示例替换未保存的输入和结果？")) return;
     setUnsaved(false);
+    setCsvSource(null);
     setInput(JSON.stringify(example, null, 2));
     setFormRows(formRowsFor(example));
     setJsonMode(false);
@@ -181,6 +242,7 @@ export function LocalTaskPage() {
         at: new Date().toISOString(),
         input: JSON.parse(input) as Request,
         result,
+        ...(csvSource ? { csvLines: csvSource.lines } : {}),
       };
       const next = [record, ...stored],
         raw = JSON.stringify({ version: 1, items: next });
@@ -225,6 +287,25 @@ export function LocalTaskPage() {
           >
             填入示例
           </button></div>
+          <details>
+            <summary>导入 CSV</summary>
+            <p>选择 UTF-8 文件。表头为「{csvHeader}」，最多 1,000 行。</p>
+            <label htmlFor="reconciliation-csv">选择清单 CSV</label>
+            <input id="reconciliation-csv" type="file" accept=".csv,text/csv" disabled={busy}
+              onChange={event => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                void loadCsv(file);
+              }} />
+            {csvError && <p role="alert">{csvError}</p>}
+            {csv && <div>
+              <p>{csv.lines.length} 条可用记录，{csv.duplicates.length} 种物品出现多次。</p>
+              {csv.duplicates.length > 0 && <p>核对时将汇总同名物品：{csv.duplicates.slice(0, 8).join("、")}{csv.duplicates.length > 8 ? "…" : ""}。</p>}
+              {csv.issues.length > 0 && <p role="alert">发现 {csv.issues.length} 处问题。请修正文件后重新选择。</p>}
+              {csv.issues.length > 0 && <ul>{csv.issues.slice(0, 10).map(issue => <li key={issue}>{issue}</li>)}</ul>}
+              <button type="button" disabled={busy || csv.issues.length > 0} onClick={adoptCsv}>采用清单</button>
+            </div>}
+          </details>
           <div className="task-actions task-view-switch" role="group" aria-label="输入格式">
             <button
               type="button"
@@ -344,6 +425,7 @@ export function LocalTaskPage() {
                 disabled={busy}
                 onChange={(e) => {
                   setUnsaved(true);
+                  setCsvSource(null);
                   setInput(e.target.value);
                   setResult(null);
                   setFailed(false);
@@ -383,6 +465,7 @@ export function LocalTaskPage() {
                       <th>应有数量</th>
                       <th>实收数量</th>
                       <th>差异</th>
+                      {originalLines && <th>CSV 原行</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -395,6 +478,7 @@ export function LocalTaskPage() {
                           {r.difference > 0 ? "+" : ""}
                           {r.difference}
                         </td>
+                        {originalLines && <td>{originalLines.get(r.item)?.join("、")}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -406,9 +490,11 @@ export function LocalTaskPage() {
                   const lines = visibleRows.map(({ item, expected, received, difference }) => {
                     // Spreadsheet apps may evaluate names starting with a formula prefix.
                     const literal = /^\s*[=+@-]/u.test(item) ? "'" + item : item;
-                    return ['"' + literal.replaceAll('"', '""') + '"', expected, received, difference].join(',');
+                    const cells = ['"' + literal.replaceAll('"', '""') + '"', expected, received, difference];
+                    if (originalLines) cells.push('"' + (originalLines.get(item)?.join("、") ?? "") + '"');
+                    return cells.join(',');
                   });
-                  const csv = ['物品,应有数量,实收数量,差异', ...lines].join('\r\n') + '\r\n';
+                  const csv = [csvHeader + ',差异' + (originalLines ? ',CSV 原行' : ''), ...lines].join('\r\n') + '\r\n';
                   download(new Blob(['\uFEFF', csv], {type:'text/csv;charset=utf-8'}), onlyDifferences ? 'reconciliation-differences.csv' : 'reconciliation.csv');
                 }}>导出 CSV</button>
                 <button onClick={save} disabled={!!initial.error || alreadySaved} data-desktop-save="calculation">
@@ -455,7 +541,8 @@ export function LocalTaskPage() {
                       "使用这条保存记录替换当前输入？",
                     )
                   ) {
-                    setInput(JSON.stringify(item.input, null, 2));
+                    setInput(item.csvLines ? JSON.stringify(item.input) : JSON.stringify(item.input, null, 2));
+                    setCsvSource(item.csvLines ? { request: item.input, lines: item.csvLines } : null);
                     setFormRows(formRowsFor(item.input));
                     setJsonMode(false);
                     setResult(item.result);
