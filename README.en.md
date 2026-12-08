@@ -2,19 +2,33 @@
 
 # SkillTape
 
-[中文](README.md) · [Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) · [License](LICENSE)
+[中文](README.md)
+
+[![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
 **Beta** · Turn a real local workflow into a reviewable Agent Skill you can replay and verify before you share it.
 
-**[Try quantity reconciliation →](https://chumaniac.github.io/skilltape/)** · [CLI releases](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2) · [Chinese desktop release](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
+**[Try quantity reconciliation →](https://chumaniac.github.io/skilltape/)** · [Download v0.5.2](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
 
-Start with the sample inventory, edit expected and received quantities, calculate the differences, then export the current CSV. The browser example handles the checklist locally. Command recording, replay and Receipt verification use the local CLI.
+[![SkillTape quantity reconciliation: expected and received quantities on the left, differences on the right](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
-[![SkillTape sample inventory and quantity differences](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
+## What it does
 
-## Run the source starter
+- **Capture and replay**: record a local command and its inputs, compile them into a Skill, then run it again in the system sandbox to get a Receipt.
+- **Review**: inspect the Receipt, failed checks and input snapshots in the Console; in a batch, retry only the items that failed.
+- **Deliver**: export inputs, results and check records together, and compare outputs byte for byte with SHA-256.
 
-Use the pinned [Rust toolchain](rust-toolchain.toml). Linux replay needs bubblewrap; macOS replay needs Xcode Command Line Tools. Build the CLI, then use the JSON exported by the browser as `request.json`. Both output directories must be new.
+![A terminal running capture, compile, lint and verify, ending with a successful Receipt](docs/assets/quickstart-terminal.svg)
+
+[Text version of the image](docs/assets/quickstart-terminal.txt) · [Follow along: command-line quick start](docs/guides/quickstart.md)
+
+## Quick start
+
+No account, API key or environment variable is needed.
+
+1. Fill in quantities on the [online page](https://chumaniac.github.io/skilltape/), export the task input, and save the downloaded file as `request.json`.
+2. Get the command-line tool: download it from the [release page](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2) (see the [installation guide](docs/guides/installation.md)), or build it from source with the commands below. A source build uses the Rust version in [rust-toolchain.toml](rust-toolchain.toml).
+3. Run the task. `inputs` and `run` must be directories that do not exist yet.
 
 ```sh
 git clone https://github.com/Chumaniac/skilltape.git
@@ -24,14 +38,25 @@ cargo build --locked -p skilltape-cli
 ./target/debug/skilltape starter run inputs --output run --yes
 ```
 
-The v0.5.2 CLI, Console and Apple Silicon application are built from one source revision, including the starter and review workflows. The previous [v0.5.1 release](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.1) and historical [v0.4.1 release](https://github.com/Chumaniac/skilltape/releases/tag/v0.4.1) remain available. The historical desktop release keeps its original files and checksums. Windows can prepare inputs and inspect records; replay and verification need a supported system sandbox.
+## System requirements
 
-## Continue locally
+| System | Capture, compile, lint, export | Replay and verify |
+| --- | --- | --- |
+| macOS | Supported | Supported; needs Xcode Command Line Tools |
+| Linux | Supported | Supported; needs bubblewrap |
+| Windows | Supported | Not supported |
 
-- [CLI installation and platform requirements](docs/guides/installation.md)
-- [Local workflow quick start](docs/guides/quickstart.md)
-- [Console and desktop builds](docs/build.md)
-- [Stopped-workspace backup, verification and recovery](docs/workspace-backup.md)
-- [Contributing](CONTRIBUTING.md) and [reporting security issues](SECURITY.md)
+The desktop application is available for Apple Silicon Macs only.
 
-The local starter does not need an account, API key or environment variables. SHA-256 checks establish matching bytes; their result does not authenticate an author or certify arbitrary commands as safe.
+## Documentation
+
+- [Install and update](docs/guides/installation.md)
+- [Configuration](docs/guides/configuration.md)
+- [All guides](docs/guides/README.md)
+- [Format reference](docs/reference/README.md)
+- [Build the Console and desktop application](docs/build.md)
+- [Back up and recover a workspace](docs/workspace-backup.md)
+
+## Contributing
+
+[Contributing guide](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · License: [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option

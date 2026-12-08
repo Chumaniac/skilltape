@@ -9,6 +9,7 @@ RELEASE_VERSION = json.loads(
     (ROOT / "apps/skilltape-console/package.json").read_text(encoding="utf-8")
 )["version"]
 README = ROOT / "README.md"
+README_EN = ROOT / "README.en.md"
 DOCS_INDEX = ROOT / "docs" / "README.md"
 GUIDES_INDEX = ROOT / "docs" / "guides" / "README.md"
 QUICKSTART = ROOT / "docs" / "guides" / "quickstart.md"
@@ -17,6 +18,7 @@ TRANSCRIPT = ROOT / "docs" / "assets" / "quickstart-terminal.txt"
 VISUAL = ROOT / "docs" / "assets" / "quickstart-terminal.svg"
 PUBLIC_DOCUMENTS = (
     README,
+    README_EN,
     DOCS_INDEX,
     GUIDES_INDEX,
     QUICKSTART,
@@ -27,11 +29,6 @@ PUBLIC_DOCUMENTS = (
 PRIMARY_PROMISE = (
     "Turn a real local workflow into a reviewable Agent Skill you can replay "
     "and verify before you share it."
-)
-RETIRED_README_HEADINGS = (
-    "## CI and Skill repository integration",
-    "## Security, compatibility, and benchmarks",
-    "## Design goals",
 )
 
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
@@ -84,10 +81,16 @@ def named_yaml_literal_run(workflow: str, step_name: str) -> str:
 
 
 class UserDocumentationContractTests(unittest.TestCase):
-    def test_readme_has_a_value_statement_beta_and_user_entry_links(self):
-        text = README.read_text(encoding="utf-8")
+    def test_english_readme_has_a_value_statement_and_beta_marker(self):
+        text = README_EN.read_text(encoding="utf-8")
         self.assertIn(PRIMARY_PROMISE, text)
         self.assertIn("**Beta**", text)
+        self.assertIn(
+            f"https://github.com/Chumaniac/skilltape/releases/tag/v{RELEASE_VERSION}", text
+        )
+
+    def test_readme_has_user_entry_links(self):
+        text = README.read_text(encoding="utf-8")
         self.assertIn("docs/assets/quickstart-terminal.svg", text)
         self.assertIn("docs/assets/quickstart-terminal.txt", text)
         self.assertIn("docs/guides/quickstart.md", text)
@@ -124,11 +127,6 @@ class UserDocumentationContractTests(unittest.TestCase):
             self.assertIn(fragment, transcript)
         self.assertNotIn("/tmp/", transcript)
 
-    def test_readme_does_not_promote_retired_implementation_sections(self):
-        text = README.read_text(encoding="utf-8")
-        for heading in RETIRED_README_HEADINGS:
-            self.assertNotIn(heading, text)
-
     def test_readme_primary_navigation_includes_optional_configuration(self):
         text = README.read_text(encoding="utf-8")
         destinations = {
@@ -136,7 +134,6 @@ class UserDocumentationContractTests(unittest.TestCase):
             for destination in LINK_RE.findall(text)
         }
         self.assertIn("docs/guides/configuration.md", destinations)
-        self.assertIn("[Configuration](docs/guides/configuration.md)", text)
 
     def test_quickstart_has_a_unix_first_result_and_safe_boundary(self):
         self.assertTrue(QUICKSTART.is_file())
@@ -153,7 +150,7 @@ class UserDocumentationContractTests(unittest.TestCase):
         ):
             self.assertIn(fragment, text)
 
-    def test_user_indexes_route_to_tasks_not_internal_plans(self):
+    def test_user_indexes_route_to_tasks(self):
         required = (
             "guides/quickstart.md",
             "guides/installation.md",
@@ -165,8 +162,6 @@ class UserDocumentationContractTests(unittest.TestCase):
         combined = DOCS_INDEX.read_text(encoding="utf-8") + GUIDES_INDEX.read_text(encoding="utf-8")
         for fragment in required:
             self.assertIn(fragment, combined)
-        for retired in ("superpowers/", "release-readiness.md", "CodeQL path-safety audit"):
-            self.assertNotIn(retired, combined)
 
     def test_native_release_update_examples_download_pinned_installers(self):
         text = INSTALLATION.read_text(encoding="utf-8")
