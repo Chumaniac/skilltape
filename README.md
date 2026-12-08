@@ -14,13 +14,13 @@
 
 在线页面跟随系统的浅色或深色外观，右上角的按钮可以切换；按 Ctrl/⌘ + Enter 计算差异。
 
-批量核对时，可以导入 UTF-8 CSV，表头为「物品,应有数量,实收数量」。先检查重复项和无效行，再采用清单。结果表和 CSV 导出会显示原始行号；手动编辑清单后清除旧行号。
+用「导入清单」打开 UTF-8 CSV。表头为「物品,应有数量,实收数量」，最多 1,000 行。结果表和 CSV 导出会标出原始行号。手动编辑后，行号不再适用。
 
 ## 可以做什么
 
-- **记录与重放**：采集一条本地命令和它的输入，编译成 Skill，再在系统沙箱里重新运行，得到一份验证凭据（Receipt）。
-- **复核**：在控制台查看 Receipt、失败的检查和输入快照；成批验证时可以只重试失败的那几项。
-- **交付**：把输入、结果和校验记录一起导出，用 SHA-256 核对输出是否逐字节一致。
+- 记录本机命令和输入，生成可重放的 Skill。
+- 在隔离环境里重放，查看结果和需要重试的步骤。
+- 一起导出输入、结果和校验记录，供他人复核。
 
 ![终端里依次运行 capture、compile、lint、verify 四条命令并得到成功的 Receipt](docs/assets/quickstart-terminal.svg)
 
@@ -32,7 +32,7 @@
 
 不需要账号、密钥或环境变量。
 
-1. 在[在线页面](https://chumaniac.github.io/skilltape/)填好数量，点「导出任务输入」，把下载的文件存为 `request.json`。
+1. 在[在线页面](https://chumaniac.github.io/skilltape/)填好数量，选择「导出输入 JSON」，下载 `request.json`。
 2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
 3. 运行任务。`inputs` 和 `run` 必须是还不存在的目录。
 
