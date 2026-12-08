@@ -59,6 +59,4 @@ command output and credentials are not added by this flag. A forged successful
 Receipt can have internally consistent declarations; the guard matches metadata
 and bytes, not a signature, trusted Provider or fresh execution in another host.
 
-See [verified deliveries](verified-delivery.md) for retained output materials and
-the [expansion roadmap](../deep-optimization-roadmap.md) for the separate future
-authentication and runtime work.
+See [verified deliveries](verified-delivery.md) for retained output materials.
