@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { example, reconcile, type Request } from "../reconcile";
+import { editorRows, example, reconcile, type Request } from "../reconcile";
 type FormRow = { item: string; expected: string; received: string };
 const formRowsFor = (request: Request): FormRow[] =>
-  reconcile(request).rows.map((r) => ({
+  editorRows(request).map((r) => ({
     item: r.item,
     expected: String(r.expected),
     received: String(r.received),
