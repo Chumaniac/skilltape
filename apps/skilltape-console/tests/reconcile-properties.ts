@@ -1,6 +1,6 @@
 // Seeded property checks for the quantity reconciliation. Run with: node tests/reconcile-properties.ts
 import assert from "node:assert/strict";
-import { reconcile, type Quantity, type Request } from "../src/reconcile.ts";
+import { editorRows, reconcile, type Quantity, type Request } from "../src/reconcile.ts";
 
 // mulberry32: the same seed always produces the same cases.
 function generator(seed: number) {
@@ -44,7 +44,8 @@ function frozen<T>(value: T): T {
   return value;
 }
 
-let withinRowLimit = 0;
+let merged = 0;
+let kept = 0;
 for (let round = 0; round < 3000; round++) {
   const input = frozen(request());
   const result = reconcile(input);
@@ -78,25 +79,32 @@ for (let round = 0; round < 3000; round++) {
   });
   assert.deepEqual(reconcile({ expected: split, received: input.received }), result, label);
 
-  // The page rebuilds its form from the result rows; doing so gives the same result again as long as
-  // every item's total stays within the limit for one row. Repeated rows of one item can add up past
-  // that limit; the rebuilt list is then refused, which is why this check is conditional.
+  // The item editor shows one row per item, and rebuilds the lists from its rows after an edit.
+  // Its rows never hold more than one row may, and the rebuilt lists give the same result again.
+  const editor = editorRows(input);
+  for (const row of editor)
+    assert.ok(row.expected <= 1_000_000_000 && row.received <= 1_000_000_000, label);
+  assert.deepEqual(
+    reconcile({
+      expected: editor.map((row) => ({ item: row.item, quantity: row.expected })),
+      received: editor.map((row) => ({ item: row.item, quantity: row.received })),
+    }),
+    result,
+    label,
+  );
+  // Rows are merged whenever the total fits in one row; otherwise they stay as entered.
   if (result.rows.every((row) => row.expected <= 1_000_000_000 && row.received <= 1_000_000_000)) {
-    withinRowLimit += 1;
-    assert.deepEqual(
-      reconcile({
-        expected: result.rows.map((row) => ({ item: row.item, quantity: row.expected })),
-        received: result.rows.map((row) => ({ item: row.item, quantity: row.received })),
-      }),
-      result,
-      label,
-    );
+    merged += 1;
+    assert.deepEqual(editor, result.rows.map(({ item, expected, received }) => ({ item, expected, received })), label);
+  } else {
+    kept += 1;
+    assert.ok(editor.length > result.rows.length && editor.length <= input.expected.length + input.received.length, label);
   }
 
   // A saved record is accepted again only if recalculating its stored input gives the same text.
   assert.equal(JSON.stringify(reconcile(JSON.parse(JSON.stringify(input)))), JSON.stringify(result), label);
 }
-assert.ok(withinRowLimit > 1000, "too few cases reached the form check");
+assert.ok(merged > 500 && kept > 500, "too few cases of either kind: " + merged + " merged, " + kept + " kept");
 
 // Swapping the two sides negates every difference.
 for (let round = 0; round < 500; round++) {
@@ -151,4 +159,18 @@ for (let round = 0; round < 3000; round++) {
   }
 }
 
-console.log("PASS: totals kept, one ordered row per item, order and split independence, limits and refusals");
+
+// Rows of one item that add up past the limit stay as entered, paired by position.
+assert.deepEqual(
+  editorRows({
+    expected: [{ item: "a", quantity: 1_000_000_000 }, { item: "b", quantity: 2 }, { item: "a", quantity: 7 }],
+    received: [{ item: "a", quantity: 5 }, { item: "b", quantity: 1 }, { item: "b", quantity: 1 }],
+  }),
+  [
+    { item: "a", expected: 1_000_000_000, received: 5 },
+    { item: "a", expected: 7, received: 0 },
+    { item: "b", expected: 2, received: 2 },
+  ],
+);
+
+console.log("PASS: totals kept, one ordered row per item, order and split independence, editor rows, limits and refusals");

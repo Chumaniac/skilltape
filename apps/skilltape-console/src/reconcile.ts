@@ -6,6 +6,8 @@ export interface Request {
   expected: Quantity[];
   received: Quantity[];
 }
+// The largest quantity one row may hold.
+const rowLimit = 1_000_000_000;
 export function reconcile(value: unknown) {
   if (!value || typeof value !== "object")
     throw Error("请使用包含 expected 和 received 列表的对象。");
@@ -32,7 +34,7 @@ export function reconcile(value: unknown) {
         /[\u0000-\u001f\u007f]/.test(row.item) ||
         !Number.isSafeInteger(row.quantity) ||
         row.quantity < 0 ||
-        row.quantity > 1_000_000_000
+        row.quantity > rowLimit
       )
         throw Error(
           "每行须包含物品名称（1–128字节）及0至1,000,000,000之间的整数数量。",
@@ -53,6 +55,21 @@ export function reconcile(value: unknown) {
     balanced: rows.every((r) => r.difference === 0),
     rows,
   };
+}
+// Rows for the item editor: one per item, as in the result. Where an item's rows add up past the
+// limit for one row, its rows stay as entered and are paired by position instead, so the editor
+// never holds a quantity that the calculation would refuse.
+export function editorRows(request: Request) {
+  return reconcile(request).rows.flatMap(({ item, expected, received }) => {
+    if (expected <= rowLimit && received <= rowLimit) return [{ item, expected, received }];
+    const entered = (side: Quantity[]) => side.filter((row) => row.item === item).map((row) => row.quantity);
+    const [expectedRows, receivedRows] = [entered(request.expected), entered(request.received)];
+    return Array.from({ length: Math.max(expectedRows.length, receivedRows.length) }, (_, index) => ({
+      item,
+      expected: expectedRows[index] ?? 0,
+      received: receivedRows[index] ?? 0,
+    }));
+  });
 }
 export const example: Request = {
   expected: [

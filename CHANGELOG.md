@@ -6,6 +6,7 @@
 - Add a dark appearance to the online quantity page: it follows the system setting, and a button in the header switches it. The installed Console keeps its light appearance.
 - Calculate with Ctrl/⌘ + Enter on the quantity page, and save a record when the page is served from a host without HTTPS.
 - Run the quantity checks in CI, with seeded property checks for totals, row order and input limits.
+- Keep an item's rows as entered in the item editor when together they exceed 1,000,000,000, so the list can still be calculated after an edit.
 
 ## 0.5.2 — 2026-11-19
 

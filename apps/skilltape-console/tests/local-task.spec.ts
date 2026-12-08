@@ -113,6 +113,24 @@ test("item editor updates real quantities without requiring JSON", async ({
   ).toHaveCount(0);
 });
 
+test("rows of one item that total past the row limit stay editable in the item editor", async ({ page }) => {
+  await page.goto("/#task");
+  await page.getByRole("button", { name: "编辑 JSON", exact: true }).click();
+  await page.getByLabel("应有数量与实收数量（JSON）").fill(JSON.stringify({
+    expected: [{ item: "纸", quantity: 1000000000 }, { item: "纸", quantity: 1000000000 }],
+    received: [{ item: "纸", quantity: 1000000000 }, { item: "纸", quantity: 999999999 }],
+  }));
+  await page.getByRole("button", { name: "编辑物品", exact: true }).click();
+  await expect(page.getByLabel("应有数量 1", { exact: true })).toHaveValue("1000000000");
+  await expect(page.getByLabel("应有数量 2", { exact: true })).toHaveValue("1000000000");
+  await expect(page.getByLabel("实收数量 2", { exact: true })).toHaveValue("999999999");
+  await page.getByLabel("实收数量 2", { exact: true }).fill("1000000000");
+  await page.getByRole("button", { name: "计算差异", exact: true }).click();
+  await expect(page.getByText("数量一致", { exact: true })).toBeVisible();
+  await expect(page.locator(".task-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".task-table tbody")).toContainText("2000000000");
+});
+
 test("difference-only viewing keeps the full result available for export", async ({ page }) => {
   await page.goto("/#task");
   await page.getByRole("button", { name: "计算差异", exact: true }).click();
