@@ -11,7 +11,7 @@ test("local reconciliation saves, restores and exports a calculation without a R
     .click();
   await expect(page.getByText("1 项差异", { exact: true })).toBeVisible();
   await page
-    .getByRole("button", { name: "保存到本标签页", exact: true })
+    .getByRole("button", { name: "保存记录", exact: true })
     .click();
   await page.reload();
   page.once("dialog", (d) => d.accept());
@@ -19,7 +19,7 @@ test("local reconciliation saves, restores and exports a calculation without a R
   await expect(page.getByText("1 项差异", { exact: true })).toBeVisible();
   const downloaded = page.waitForEvent("download");
   await page
-    .getByRole("button", { name: "导出结果", exact: true })
+    .getByRole("button", { name: "导出结果 JSON", exact: true })
     .click();
   const file = await downloaded;
   const data = JSON.parse(await readFile((await file.path())!, "utf8"));
@@ -37,14 +37,14 @@ test("edited and invalid input cannot keep an earlier calculated result", async 
   await page.getByRole("button", { name: "编辑 JSON", exact: true }).click();
   await page.getByLabel("应有数量与实收数量（JSON）").fill("{bad");
   await expect(
-    page.getByRole("button", { name: "导出结果", exact: true }),
+    page.getByRole("button", { name: "导出结果 JSON", exact: true }),
   ).toHaveCount(0);
   await page
     .getByRole("button", { name: "计算差异", exact: true })
     .click();
   await expect(page.getByRole("status")).not.toContainText("计算完成");
   await expect(
-    page.getByRole("button", { name: "保存到本标签页", exact: true }),
+    page.getByRole("button", { name: "保存记录", exact: true }),
   ).toHaveCount(0);
 });
 test("corrupt saved history is preserved while new results remain exportable", async ({
@@ -62,13 +62,13 @@ test("corrupt saved history is preserved while new results remain exportable", a
     .getByRole("button", { name: "计算差异", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "保存到本标签页", exact: true }),
+    page.getByRole("button", { name: "保存记录", exact: true }),
   ).toBeDisabled();
   expect(await page.evaluate((k) => sessionStorage.getItem(k), key)).toBe(
     "corrupt-original",
   );
   await expect(
-    page.getByRole("button", { name: "导出结果", exact: true }),
+    page.getByRole("button", { name: "导出结果 JSON", exact: true }),
   ).toBeEnabled();
 });
 test("the task is usable on a 320px screen", async ({ page }) => {
@@ -109,7 +109,7 @@ test("item editor updates real quantities without requiring JSON", async ({
     .getByRole("button", { name: "计算差异", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "导出结果", exact: true }),
+    page.getByRole("button", { name: "导出结果 JSON", exact: true }),
   ).toHaveCount(0);
 });
 
@@ -121,7 +121,7 @@ test("difference-only viewing keeps the full result available for export", async
   await expect(page.locator(".task-table tbody tr")).toHaveCount(1);
   await expect(page.locator(".task-table tbody")).toContainText("笔记本");
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出结果", exact: true }).click();
+  await page.getByRole("button", { name: "导出结果 JSON", exact: true }).click();
   const exported = JSON.parse(await readFile((await (await pending).path())!, "utf8"));
   expect(exported.rows).toHaveLength(2);
   expect(exported.rows.some((row: { item: string; difference: number }) => row.item === "铅笔" && row.difference === 0)).toBe(true);
@@ -141,7 +141,7 @@ test("the interface stays Chinese in an English browser and JSON keeps stable ke
   await input.fill('{bad');
   await page.getByRole('button', { name: '计算差异', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('JSON 格式有误，请检查括号、逗号和引号。');
-  await expect(page.getByRole('button', { name: '导出结果', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '导出结果 JSON', exact: true })).toHaveCount(0);
 });
 
 test("replacing a draft with the example respects a cancelled confirmation", async ({ page }) => {
@@ -158,7 +158,7 @@ test("a history that becomes unreadable after opening is never overwritten", asy
   await page.getByRole("button", {name: "计算差异"}).click();
   for (const raw of ["damaged", ""]) {
     await page.evaluate(([key, raw]) => sessionStorage.setItem(key, raw), [key, raw]);
-    await page.getByRole("button", {name:"保存到本标签页"}).click();
+    await page.getByRole("button", {name:"保存记录"}).click();
     expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(raw);
     await expect(page.getByRole("status")).toContainText("原始存储已保留");
   }
@@ -174,20 +174,19 @@ test("CSV carries the filtered rows and treats a formula-like item as text", asy
   await page.getByRole("button",{name:"计算差异",exact:true}).click();
   await page.getByLabel("仅看差异").check();
   const [download] = await Promise.all([
-    page.waitForEvent("download"), page.getByRole("button",{name:"导出当前表格 CSV"}).click()
+    page.waitForEvent("download"), page.getByRole("button",{name:"导出 CSV"}).click()
   ]);
   expect(download.suggestedFilename()).toBe("reconciliation-differences.csv");
   expect(await readFile((await download.path())!, "utf8")).toBe("\uFEFF物品,应有数量,实收数量,差异\r\n\"'=SUM(1,2)\"\"纸\"\"\",4,0,-4\r\n");
 });
 
-test('the first-use path reveals invalid input and returns to the retained draft on mobile', async ({ page }) => {
+test('invalid input is reported and the retained draft is restored on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#task');
   await page.getByRole('button', { name: '编辑 JSON', exact: true }).click();
   const draft = page.getByLabel('应有数量与实收数量（JSON）');
   await draft.fill('{not-json');
-  await page.locator('.task-start-guide > summary').click();
-  await page.getByRole('button', { name: '核对当前输入', exact: true }).click();
+  await page.getByRole('button', { name: '计算差异', exact: true }).click();
   await expect(page.locator('#task-result-panel')).toBeVisible();
   await expect(page.getByRole('status')).toContainText('JSON 格式有误');
   await page.getByRole('button', { name: '返回编辑清单', exact: true }).click();
@@ -212,5 +211,5 @@ test("a full saved history retains every record and keeps the new result exporta
   await save.click();
   await expect(page.getByText(/记录已满/)).toBeVisible();
   expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(before);
-  await expect(page.getByRole("button",{name:"导出结果",exact:true})).toBeEnabled();
+  await expect(page.getByRole("button",{name:"导出结果 JSON",exact:true})).toBeEnabled();
 });

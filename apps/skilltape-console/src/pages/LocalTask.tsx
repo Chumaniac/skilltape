@@ -137,9 +137,7 @@ export function LocalTaskPage() {
         if (new TextEncoder().encode(input).length > 256000) throw Error("输入上限为256 KB。");
         setResult(reconcile(JSON.parse(input)));
         openView('result');
-        setMessage(
-          "本机计算完成，请在导出前复核差异。",
-        );
+        setMessage("");
       } catch (e) {
         setFailed(true);
         openView('result');
@@ -205,36 +203,13 @@ export function LocalTaskPage() {
   return (
     <section className="page-section local-task-workspace" data-view={view}>
       <header className="page-heading task-hero">
-        <div>
-          <h1>核对数量</h1>
-          <p className="page-description">
-            逐项核对应有数量与实收数量，再保存或导出差异。
-          </p>
-        </div>
-        <span className="task-mode-badge">本机计算</span>
+        <h1>核对数量</h1>
       </header>
-      <details className="task-start-guide">
-        <summary>第一次使用：完成一份清单核对</summary>
-        <ol>
-          <li><strong>先看示例输入</strong><p>示例中笔记本少收了一本，铅笔数量相符。可修改数字，再核对结果。</p><button type="button" disabled={busy} onClick={loadExample}>从示例清单开始</button></li>
-          <li><strong>核对当前数字</strong><p>计算后先看差额，必要时只显示不一致的物品；修改输入后要重新计算。</p><button type="button" disabled={busy} onClick={run}>核对当前输入</button></li>
-          <li><strong>复核后保存或带走</strong><p>进入结果，导出表格或保存记录。网页保存仅在本标签页，关闭前请导出。</p><button type="button" onClick={() => openView('result')}>查看核对与导出区</button></li>
-        </ol>
-        <p className="task-guide-scope">这一步只做数量计算，不运行 Skill，也不生成验证凭据。需要采集、重放和验证时，请从本机安装说明继续。</p>
-      </details>
       <nav className="task-stage-nav" aria-label="数量核对工作区">
-        <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}><span>01</span> 编辑清单 <small>{jsonMode ? 'JSON' : formRows.length + ' 行'}</small></button>
-        <button type="button" aria-pressed={view === 'result'} aria-controls="task-result-panel" onClick={() => openView('result')}><span>02</span> 复核差异 <small>{busy ? '计算中' : failed ? '请修正输入' : result ? (differenceCount ? differenceCount + ' 项待复核' : '无差异') : '待计算'}</small></button>
-        <button type="button" aria-pressed={view === 'history'} aria-controls="task-history-panel" onClick={() => openView('history')}><span>03</span> 保存记录 <small>{history.length} / 20</small></button>
+        <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}><span>01</span> 编辑清单</button>
+        <button type="button" aria-pressed={view === 'result'} aria-controls="task-result-panel" onClick={() => openView('result')}><span>02</span> 复核差异</button>
+        <button type="button" aria-pressed={view === 'history'} aria-controls="task-history-panel" onClick={() => openView('history')}><span>03</span> 保存记录</button>
       </nav>
-      <div className="task-workspace-stats" aria-label="当前计算概览">
-        <div className="task-stat task-stat-accent"><span>输入行数</span><strong>{jsonMode ? 'JSON' : formRows.length}</strong><small>{jsonMode ? "计算时校验" : "可直接编辑"}</small></div>
-        <div className="task-stat"><span>差异项</span><strong>{result ? differenceCount : '—'}</strong><small>{result ? "基于完整对比结果" : "计算后对比"}</small></div>
-        <div className="task-stat"><span>本地已保存</span><strong>{history.length}<small> / 20</small></strong><small>仅保留主动保存的记录</small></div>
-      </div>
-      <p className="task-scope">
-        在本机计算，与已采集运行和验证凭据分开保存。
-      </p>
       <div className="local-task-grid">
         <section id="task-input-panel" className="task-panel task-input-panel">
           <div className="task-section-heading"><h2 id="task-input-heading" tabIndex={-1}>1. 输入</h2>
@@ -348,9 +323,6 @@ export function LocalTaskPage() {
               >
                 添加物品
               </button>
-              <p>
-                填写物品名称与整数数量；已有任务输入可切换到 JSON。
-              </p>
             </>
           ) : null}
           {jsonMode ? (
@@ -376,9 +348,6 @@ export function LocalTaskPage() {
               />
             </>
           ) : null}
-          <p>
-            同名物品会合并计数，数量必须为非负整数。
-          </p>
           <button className="button button-primary" disabled={busy} onClick={run}>
             {busy ? "正在计算…" : "计算差异"}
           </button>
@@ -386,7 +355,7 @@ export function LocalTaskPage() {
         <section id="task-result-panel" className="task-panel task-result-panel">
           <h2 id="task-result-heading" tabIndex={-1}>2. 结果</h2>
           <p role="status">
-            {message || "暂无结果，请填入示例或输入数量。"}
+            {message}
           </p>
           {result ? (
             <>
@@ -397,9 +366,9 @@ export function LocalTaskPage() {
                   {result.rows.filter((r) => r.difference !== 0).length}{" "}
                   项差异
                 </span>
-                <span>{result.balanced ? "数量一致" : "需要复核"}</span>
+                {result.balanced && <span>数量一致</span>}
               </div>
-              <div className="task-table-toolbar"><span>对比明细</span><label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences} onChange={event => setOnlyDifferences(event.target.checked)} />仅看差异</label></div>
+              <div className="task-table-toolbar"><label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences} onChange={event => setOnlyDifferences(event.target.checked)} />仅看差异</label></div>
               <div className="task-table">
                 <table>
                   <thead>
@@ -435,14 +404,14 @@ export function LocalTaskPage() {
                   });
                   const csv = ['物品,应有数量,实收数量,差异', ...lines].join('\r\n') + '\r\n';
                   download(new Blob(['\uFEFF', csv], {type:'text/csv;charset=utf-8'}), onlyDifferences ? 'reconciliation-differences.csv' : 'reconciliation.csv');
-                }}>导出当前表格 CSV</button>
+                }}>导出 CSV</button>
                 <button onClick={save} disabled={!!initial.error || alreadySaved} data-desktop-save="calculation">
-                  {alreadySaved ? "已保存本次结果" : nativeWorkspace() ? "保存到本应用" : "保存到本标签页"}
+                  {alreadySaved ? "已保存本次结果" : "保存记录"}
                 </button>
                 <button
                   onClick={() => download(result, "reconciliation-result.json")}
                 >
-                  导出结果
+                  导出结果 JSON
                 </button>
                 <button
                   onClick={exportRequest}
@@ -460,14 +429,12 @@ export function LocalTaskPage() {
                 </code>
               </details>
             </>
-          ) : <div className="task-result-empty"><svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><rect x="17" y="10" width="86" height="78" rx="10"/><path d="M17 32h86M46 32v56M74 32v56M17 52h86M17 70h86"/></svg><strong>{failed ? "当前输入尚不能读取" : "等待计算"}</strong><p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。" : "计算后，这里会显示数量一致的物品和差异。"}</p>{failed && <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>}</div>}
+          ) : <div className="task-result-empty"><svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><rect x="17" y="10" width="86" height="78" rx="10"/><path d="M17 32h86M46 32v56M74 32v56M17 52h86M17 70h86"/></svg>{failed && <strong>当前输入尚不能读取</strong>}<p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。" : "计算后在这里显示差异。"}</p>{failed && <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>}</div>}
         </section>
       </div>
       <section id="task-history-panel" className="task-panel task-history-panel">
         <h2 id="task-history-heading" tabIndex={-1}>{nativeWorkspace() ? "3. 本应用保存的记录" : "3. 本标签页保存的记录"}</h2>
-        <p>{nativeWorkspace()
-          ? "最多20条记录、512 KB。主动保存的记录在移除前持续保留于本应用，与工作区执行证据分开存放。"
-          : "最多20条记录、512 KB。仅保留主动保存记录，关闭标签页会清除会话存储。"}</p>
+        {!nativeWorkspace() && <p>关闭标签页后记录会清空，需要保留请先导出。</p>}
         {history.length ? (
           history.map((item) => (
             <div className="saved-task" key={item.id}>
