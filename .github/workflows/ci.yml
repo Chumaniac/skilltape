@@ -187,5 +187,8 @@ jobs:
       - name: Build Console
         run: npm --prefix apps/skilltape-console run build
 
+      - name: Run quantity and appearance checks
+        run: npm --prefix apps/skilltape-console run test:unit
+
       - name: Run Console browser tests
         run: npm --prefix apps/skilltape-console test

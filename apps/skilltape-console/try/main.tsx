@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LocalTaskPage } from '../src/pages/LocalTask'
 import { RenderBoundary } from '../src/RenderBoundary'
@@ -5,8 +6,41 @@ import mark from '../src/assets/skilltape.svg'
 import '../src/styles.css'
 import './try.css'
 
+type Theme = 'light' | 'dark'
+// Only the chosen appearance is kept, under this key. Without a choice the page follows the system.
+const themeKey = 'skilltape.try.theme'
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
+function storedTheme(): Theme | null {
+  try {
+    const value = localStorage.getItem(themeKey)
+    return value === 'dark' || value === 'light' ? value : null
+  } catch { return null }
+}
+const chosen = storedTheme()
+if (chosen) document.documentElement.dataset.theme = chosen
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState<Theme>(chosen ?? (systemDark.matches ? 'dark' : 'light'))
+  useEffect(() => {
+    const follow = () => { if (!storedTheme()) setTheme(systemDark.matches ? 'dark' : 'light') }
+    systemDark.addEventListener('change', follow)
+    return () => systemDark.removeEventListener('change', follow)
+  }, [])
+  const next: Theme = theme === 'dark' ? 'light' : 'dark'
+  return <button type="button" className="theme-toggle" data-shows={next}
+    aria-label={next === 'dark' ? '切换到深色外观' : '切换到浅色外观'}
+    onClick={() => {
+      document.documentElement.dataset.theme = next
+      try { localStorage.setItem(themeKey, next) } catch { /* The choice then lasts until the page is closed. */ }
+      setTheme(next)
+    }}>
+    <svg className="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
+    <svg className="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></svg>
+  </button>
+}
+
 createRoot(document.getElementById('root')!).render(<RenderBoundary>
   <header className="trial-nav"><img src={mark} width="32" height="32" alt="" /><strong>SkillTape</strong>
-    <a href="https://github.com/Chumaniac/skilltape">源码与本机安装 ↗</a></header>
+    <a href="https://github.com/Chumaniac/skilltape">源码与本机安装 ↗</a><ThemeToggle /></header>
   <main id="main-content" className="trial-content"><LocalTaskPage /></main>
 </RenderBoundary>)
