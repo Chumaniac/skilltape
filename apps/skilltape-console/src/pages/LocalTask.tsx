@@ -45,6 +45,10 @@ function read() {
     };
   }
 }
+// crypto.randomUUID exists only on HTTPS and localhost; a copy served from another host still needs an id.
+const newId = () =>
+  crypto.randomUUID?.() ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 function download(value: unknown, name: string) {
   const blob = value instanceof Blob ? value : new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -173,7 +177,7 @@ export function LocalTaskPage() {
         throw Error("已保存 20 条，记录已满。请先导出本次结果，或到保存记录中移除一条后再保存。");
       }
       const record = {
-        id: crypto.randomUUID(),
+        id: newId(),
         at: new Date().toISOString(),
         input: JSON.parse(input) as Request,
         result,
@@ -201,7 +205,9 @@ export function LocalTaskPage() {
   const alreadySaved = savedCalculation?.result === result && history.some(row => row.id === savedCalculation?.id);
   const visibleRows = result?.rows.filter(row => !onlyDifferences || row.difference !== 0) ?? [];
   return (
-    <section className="page-section local-task-workspace" data-view={view}>
+    <section className="page-section local-task-workspace" data-view={view} onKeyDown={(event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !busy) { event.preventDefault(); run(); }
+    }}>
       <header className="page-heading task-hero">
         <h1>核对数量</h1>
       </header>
@@ -348,7 +354,7 @@ export function LocalTaskPage() {
               />
             </>
           ) : null}
-          <button className="button button-primary" disabled={busy} onClick={run}>
+          <button className="button button-primary" disabled={busy} onClick={run} aria-keyshortcuts="Control+Enter Meta+Enter" title="快捷键 Ctrl/⌘ + Enter">
             {busy ? "正在计算…" : "计算差异"}
           </button>
         </section>

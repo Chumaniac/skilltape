@@ -12,6 +12,8 @@
 
 [![SkillTape quantity reconciliation: expected and received quantities on the left, differences on the right](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
+The online page follows your system's light or dark appearance, and the button in its header switches it. Ctrl/⌘ + Enter calculates the differences.
+
 ## What it does
 
 - **Capture and replay**: record a local command and its inputs, compile them into a Skill, then run it again in the system sandbox to get a Receipt.

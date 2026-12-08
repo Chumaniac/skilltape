@@ -12,6 +12,8 @@
 
 [![SkillTape 数量核对页面：左边填写应有与实收数量，右边显示差异](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
+在线页面跟随系统的浅色或深色外观，右上角的按钮可以切换；按 Ctrl/⌘ + Enter 计算差异。
+
 ## 可以做什么
 
 - **记录与重放**：采集一条本地命令和它的输入，编译成 Skill，再在系统沙箱里重新运行，得到一份验证凭据（Receipt）。
