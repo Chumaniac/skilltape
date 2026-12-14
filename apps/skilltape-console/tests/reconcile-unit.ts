@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { reconcile, example } from "../src/reconcile.ts";
+import { editorRows, reconcile, example, rowLimit } from "../src/reconcile.ts";
 const result = reconcile(example);
 assert.equal(result.balanced, false);
 assert.equal(result.rows[0]?.difference, -1);
@@ -33,6 +33,15 @@ assert.equal(
   }).rows.length,
   2,
 );
+const manyItems = Array.from({ length: 500 }, (_, index) => `item-${String(index).padStart(3, "0")}`);
+const manyRows = {
+  expected: manyItems.flatMap((item) => [{ item, quantity: rowLimit }, { item, quantity: 2 }]),
+  received: [...manyItems].reverse().map((item) => ({ item, quantity: 3 })),
+};
+assert.deepEqual(editorRows(manyRows), manyItems.flatMap((item) => [
+  { item, expected: rowLimit, received: 3 },
+  { item, expected: 2, received: 0 },
+]));
 console.log(
   "PASS: reconciliation, duplicate totals, literal item names and invalid inputs",
 );

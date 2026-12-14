@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editorRows, example, reconcile, type Request } from "../reconcile";
 import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
 type FormRow = { item: string; expected: string; received: string };
@@ -64,10 +64,46 @@ function download(value: unknown, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+const QuantityRow = memo(function QuantityRow({ row, index, busy, removable, editRows }: {
+  row: FormRow;
+  index: number;
+  busy: boolean;
+  removable: boolean;
+  editRows: (update: (rows: FormRow[]) => FormRow[]) => void;
+}) {
+  function change(field: keyof FormRow, value: string) {
+    editRows(rows => {
+      const next = rows.slice();
+      next[index] = { ...rows[index], [field]: value };
+      return next;
+    });
+  }
+  return (
+    <fieldset disabled={busy}>
+      <legend>物品 {index + 1}</legend>
+      <label>物品名称
+        <input aria-label={"物品名称 " + (index + 1)} value={row.item} maxLength={128}
+          onChange={e => change("item", e.target.value)} />
+      </label>
+      {(["expected", "received"] as const).map(side => {
+        const label = side === "expected" ? "应有数量" : "实收数量";
+        return <label key={side}>{label}
+          <input aria-label={label + " " + (index + 1)} type="number" min="0" max="1000000000"
+            step="1" value={row[side]} onChange={e => change(side, e.target.value)} />
+        </label>;
+      })}
+      <button type="button" aria-label={"移除物品 " + (index + 1)} disabled={!removable}
+        onClick={() => editRows(rows => rows.filter((_, i) => i !== index))}>
+        移除
+      </button>
+    </fieldset>
+  );
+});
+
 export function LocalTaskPage() {
   const [initial] = useState(read),
     [history, setHistory] = useState(initial.items),
-    [input, setInput] = useState(JSON.stringify(example, null, 2)),
+    [input, setInput] = useState<string | null>(() => JSON.stringify(example, null, 2)),
     [formRows, setFormRows] = useState<FormRow[]>(() => formRowsFor(example)),
     [jsonMode, setJsonMode] = useState(false),
     [onlyDifferences, setOnlyDifferences] = useState(false),
@@ -142,31 +178,24 @@ export function LocalTaskPage() {
     setJsonMode(false);
     setMessage("");
   }
-  function editRows(next: FormRow[]) {
+  // Keep untouched JSON/CSV verbatim. Only materialize edited rows on demand.
+  function requestText() {
+    if (input !== null) return input;
+    const quantities = (side: "expected" | "received") => formRows.map(row => ({
+      item: row.item,
+      quantity: row[side].trim() === "" ? null : Number(row[side]),
+    }));
+    return JSON.stringify({ expected: quantities("expected"), received: quantities("received") }, null, 2);
+  }
+  const editRows = useCallback((update: (rows: FormRow[]) => FormRow[]) => {
     setCsvSource(null);
     setUnsaved(true);
-    setFormRows(next);
-    const number = (v: string) => (v.trim() === "" ? null : Number(v));
-    setInput(
-      JSON.stringify(
-        {
-          expected: next.map((r) => ({
-            item: r.item,
-            quantity: number(r.expected),
-          })),
-          received: next.map((r) => ({
-            item: r.item,
-            quantity: number(r.received),
-          })),
-        },
-        null,
-        2,
-      ),
-    );
+    setFormRows(update);
+    setInput(null);
     setResult(null);
     setFailed(false);
     setMessage("输入已改变，请重新计算以更新结果。");
-  }
+  }, []);
   function loadExample() {
     if (unsaved && !window.confirm("用示例替换未保存的输入和结果？")) return;
     setUnsaved(false);
@@ -181,7 +210,7 @@ export function LocalTaskPage() {
   }
   function showForm() {
     try {
-      setFormRows(formRowsFor(JSON.parse(input)));
+      setFormRows(formRowsFor(JSON.parse(requestText())));
       setJsonMode(false);
     } catch {
       setFailed(true);
@@ -199,8 +228,9 @@ export function LocalTaskPage() {
     setTimeout(() => {
       if (id !== generation.current) return;
       try {
-        if (new TextEncoder().encode(input).length > 256000) throw Error("输入上限为256 KB。");
-        setResult(reconcile(JSON.parse(input)));
+        const text = requestText();
+        if (new TextEncoder().encode(text).length > 256000) throw Error("输入上限为256 KB。");
+        setResult(reconcile(JSON.parse(text)));
         openView('result');
         setMessage("");
       } catch (e) {
@@ -218,7 +248,7 @@ export function LocalTaskPage() {
     return latest.items;
   }
   function exportRequest() {
-    const request: Request = JSON.parse(input);
+    const request: Request = JSON.parse(requestText());
     const quantities = (rows: Request["expected"]) => rows.map(({item, quantity}) => ({item, quantity}));
     const value = {expected: quantities(request.expected), received: quantities(request.received)};
     if ([...value.expected, ...value.received].some(row => /[\u0080-\u009f\ud800-\udfff]/u.test(row.item))) {
@@ -240,7 +270,7 @@ export function LocalTaskPage() {
       const record = {
         id: newId(),
         at: new Date().toISOString(),
-        input: JSON.parse(input) as Request,
+        input: JSON.parse(requestText()) as Request,
         result,
         ...(csvSource ? { csvLines: csvSource.lines } : {}),
       };
@@ -319,7 +349,7 @@ export function LocalTaskPage() {
               type="button"
               disabled={busy || jsonMode}
               aria-pressed={jsonMode}
-              onClick={() => setJsonMode(true)}
+              onClick={() => { setInput(requestText()); setJsonMode(true); }}
             >
               编辑 JSON
             </button>
@@ -328,82 +358,16 @@ export function LocalTaskPage() {
             <>
               <div className="quantity-editor">
                 {formRows.map((row, index) => (
-                  <fieldset key={index} disabled={busy}>
-                    <legend>物品 {index + 1}</legend>
-                    <label>
-                      物品名称
-                      <input
-                        aria-label={"物品名称 " + (index + 1)}
-                        value={row.item}
-                        maxLength={128}
-                        onChange={(e) =>
-                          editRows(
-                            formRows.map((r, i) =>
-                              i === index ? { ...r, item: e.target.value } : r,
-                            ),
-                          )
-                        }
-                      />
-                    </label>
-                    <label>
-                      应有数量
-                      <input
-                        aria-label={"应有数量 " + (index + 1)}
-                        type="number"
-                        min="0"
-                        max="1000000000"
-                        step="1"
-                        value={row.expected}
-                        onChange={(e) =>
-                          editRows(
-                            formRows.map((r, i) =>
-                              i === index
-                                ? { ...r, expected: e.target.value }
-                                : r,
-                            ),
-                          )
-                        }
-                      />
-                    </label>
-                    <label>
-                      实收数量
-                      <input
-                        aria-label={"实收数量 " + (index + 1)}
-                        type="number"
-                        min="0"
-                        max="1000000000"
-                        step="1"
-                        value={row.received}
-                        onChange={(e) =>
-                          editRows(
-                            formRows.map((r, i) =>
-                              i === index
-                                ? { ...r, received: e.target.value }
-                                : r,
-                            ),
-                          )
-                        }
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      aria-label={"移除物品 " + (index + 1)}
-                      disabled={formRows.length <= 1}
-                      onClick={() =>
-                        editRows(formRows.filter((_, i) => i !== index))
-                      }
-                    >
-                      移除
-                    </button>
-                  </fieldset>
+                  <QuantityRow key={index} row={row} index={index} busy={busy}
+                    removable={formRows.length > 1} editRows={editRows} />
                 ))}
               </div>
               <button
                 type="button"
                 disabled={busy || formRows.length >= 1000}
                 onClick={() =>
-                  editRows([
-                    ...formRows,
+                  editRows(rows => [
+                    ...rows,
                     { item: "", expected: "0", received: "0" },
                   ])
                 }
@@ -421,7 +385,7 @@ export function LocalTaskPage() {
                 id="task-input"
                 rows={15}
                 maxLength={256000}
-                value={input}
+                value={input ?? ""}
                 disabled={busy}
                 onChange={(e) => {
                   setUnsaved(true);

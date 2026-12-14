@@ -61,10 +61,24 @@ export function reconcile(value: unknown) {
 // limit for one row, its rows stay as entered and are paired by position instead, so the editor
 // never holds a quantity that the calculation would refuse.
 export function editorRows(request: Request) {
-  return reconcile(request).rows.flatMap(({ item, expected, received }) => {
+  const { rows } = reconcile(request);
+  let overflow: Map<string, { expected: number[]; received: number[] }> | undefined;
+  return rows.flatMap(({ item, expected, received }) => {
     if (expected <= rowLimit && received <= rowLimit) return [{ item, expected, received }];
-    const entered = (side: Quantity[]) => side.filter((row) => row.item === item).map((row) => row.quantity);
-    const [expectedRows, receivedRows] = [entered(request.expected), entered(request.received)];
+    if (!overflow) {
+      overflow = new Map();
+      for (const row of rows) {
+        if (row.expected > rowLimit || row.received > rowLimit) {
+          overflow.set(row.item, { expected: [], received: [] });
+        }
+      }
+      for (const side of ["expected", "received"] as const) {
+        for (const { item, quantity } of request[side]) {
+          overflow.get(item)?.[side].push(quantity);
+        }
+      }
+    }
+    const { expected: expectedRows, received: receivedRows } = overflow.get(item)!;
     return Array.from({ length: Math.max(expectedRows.length, receivedRows.length) }, (_, index) => ({
       item,
       expected: expectedRows[index] ?? 0,
