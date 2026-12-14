@@ -131,8 +131,8 @@ export function TimelinePage({ tapeId, tapeOffset = 0, eventOffset = 0 }: Timeli
           <strong>{!selectedSummary ? "未知" : selectedSummary.finished_at_ms !== null ? "已结束" : "尚未结束"}</strong>
         </div>
       </div>
-      {selectedTape ? <TapePackages key={selectedTape} tapeId={selectedTape} /> : null}
-      {selectedTape ? <CaptureCoverage key={selectedTape} tapeId={selectedTape} eventHref={sequence => tapeLink(selectedTape,tapeOffset,Math.floor(sequence/100)*100)} /> : null}
+      {selectedTape ? <TapePackages key={`packages:${selectedTape}`} tapeId={selectedTape} /> : null}
+      {selectedTape ? <CaptureCoverage key={`coverage:${selectedTape}`} tapeId={selectedTape} eventHref={sequence => tapeLink(selectedTape,tapeOffset,Math.floor(sequence/100)*100)} /> : null}
       {data.events ? (
         <PageNavigation
           label="事件"

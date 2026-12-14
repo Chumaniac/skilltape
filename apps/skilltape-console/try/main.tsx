@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { LocalTaskPage } from '../src/pages/LocalTask'
 import { RenderBoundary } from '../src/RenderBoundary'
 import mark from '../src/assets/skilltape.svg'
+import '../src/base.css'
 import '../src/styles.css'
 import './try.css'
 
