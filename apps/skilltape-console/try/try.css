@@ -39,3 +39,12 @@
   .trial-content .task-actions button {white-space:normal}
   .trial-content .task-actions button:only-child {grid-column:1/-1}
 }
+
+.trial-guide { margin-bottom:24px; padding:0 0 12px; border-bottom:1px solid var(--line); line-height:1.65; }
+.trial-guide strong { font-size:clamp(16px,2vw,20px); font-weight:600; }
+.trial-guide p, .trial-guide ol { margin:4px 0 0; font-size:14px; color:var(--muted); }
+.trial-guide ol { padding-left:22px; margin-bottom:8px; }
+.trial-guide summary, .trial-guide a { cursor:pointer; color:var(--ui-accent-text); text-underline-offset:3px; }
+.trial-guide summary { padding-block:10px; font-size:14px; }
+.trial-guide a { margin-inline:4px; text-decoration:underline; }
+@media(max-width:600px) { .trial-guide {margin-bottom:16px;padding-bottom:4px} }

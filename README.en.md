@@ -12,7 +12,7 @@
 
 [![SkillTape quantity reconciliation: expected and received quantities on the left, differences on the right](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
-The online page follows your system's light or dark appearance, and the button in its header switches it. Ctrl/⌘ + Enter calculates the differences.
+The browser uses a stock delivery as a worked example. Change a received quantity, press Ctrl/⌘ + Enter, then download the differences. To record your own commands or replay a task, use the [local tools](docs/guides/installation.md). The web page cannot record or run commands on your computer.
 
 ## What it does
 
