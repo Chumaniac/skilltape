@@ -6,15 +6,20 @@
 
 [![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
-每周都要运行同一组命令、核对结果，再把文件交给同事？SkillTape 把命令和输入保存成可重复执行的任务，让你在隔离环境里重放，查看哪里失败、结果有没有变化。目前为测试版。
+录制命令和输入，重放任务，对比运行结果。当前为测试版。
 
-**[用库存清单体验一次核对](https://chumaniac.github.io/skilltape/)** · [安装本机工具](docs/guides/installation.md) · [下载 v0.5.2](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
+## 下载 · v0.5.2
 
-| 你想做什么 | 从哪里开始 |
+| 系统 | 下载 |
 | --- | --- |
-| 先看一个任务如何得到结果 | 网页示例中，改一项实收数量，点「计算差异」，筛出多收和少收的物品，下载表格。 |
-| 用同一份清单在电脑上重做 | 展开「更多下载选项」，选择「导出输入 JSON」，按[快速开始](#快速开始)在本机运行示例任务。 |
-| 录下自己的工作流程 | 使用[本机命令行工具](docs/guides/quickstart.md)。网页不会录制或执行你电脑上的命令。当前可在 macOS 和 Linux 上重放。 |
+| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-pc-windows-msvc.zip) |
+| macOS · Apple 芯片 | [桌面应用](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-app-v0.5.2-aarch64-apple-darwin.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-aarch64-apple-darwin.tar.gz) |
+| macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-unknown-linux-gnu.tar.gz) |
+
+Windows 支持录制、编译、检查和导出。重放与验证需要 macOS 或 Linux。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/checksums.txt)
+
+**[在线体验库存核对](https://chumaniac.github.io/skilltape/)**　修改实收数量，计算差异，下载表格。要在电脑上复用清单，展开「更多下载选项」，导出输入文件，按[快速开始](#快速开始)操作。
 
 [![SkillTape 库存示例，填写清单后查看多收和少收的物品](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 

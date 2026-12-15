@@ -6,13 +6,24 @@
 
 [![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
-**Beta** · Turn a real local workflow into a reviewable Agent Skill you can replay and verify before you share it.
+Turn a real local workflow into a reviewable Agent Skill you can replay and verify before you share it.
 
-**[Try quantity reconciliation →](https://chumaniac.github.io/skilltape/)** · [Download v0.5.2](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
+**Beta** · [Release notes](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
 
-[![SkillTape quantity reconciliation: expected and received quantities on the left, differences on the right](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
+## Downloads · v0.5.2
 
-The browser uses a stock delivery as a worked example. Change a received quantity, press Ctrl/⌘ + Enter, then download the differences. To record your own commands or replay a task, use the [local tools](docs/guides/installation.md). The web page cannot record or run commands on your computer.
+| System | Download |
+| --- | --- |
+| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-pc-windows-msvc.zip) |
+| macOS · Apple silicon | [App](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-app-v0.5.2-aarch64-apple-darwin.zip) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-aarch64-apple-darwin.tar.gz) |
+| macOS · Intel | [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-unknown-linux-gnu.tar.gz) |
+
+Windows supports recording, compiling, checking and exporting. Replay and verification require macOS or Linux. [Installation](docs/guides/installation.md) · [Checksums](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/checksums.txt)
+
+[Try the inventory example](https://chumaniac.github.io/skilltape/). Change a quantity and export the differences. Run commands with the local tools.
+
+[![SkillTape inventory example](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
 ## What it does
 
