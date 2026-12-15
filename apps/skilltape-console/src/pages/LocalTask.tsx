@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editorRows, example, reconcile, validQuantity, validItem, type Request } from "../reconcile";
 import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
 type FormRow = { item: string; expected: string; received: string };
+const exampleText = JSON.stringify(example, null, 2);
 const formRowsFor = (request: Request): FormRow[] =>
   editorRows(request).map((r) => ({
     item: r.item,
@@ -139,7 +140,7 @@ export function LocalTaskPage() {
     setQuery("");
   }
   const [{ items:history, error:storageError }, setHistory] = useState(read),
-    [input, setInput] = useState<string | null>(() => JSON.stringify(example, null, 2)),
+    [input, setInput] = useState<string | null>(exampleText),
     [formRows, setFormRows] = useState<FormRow[]>(() => formRowsFor(example)),
     [jsonMode, setJsonMode] = useState(false),
     [onlyDifferences, setOnlyDifferences] = useState(false),
@@ -231,17 +232,27 @@ export function LocalTaskPage() {
     setInput(text);
     setCalculation(null);
     setFailed(false);
-    setMessage("输入已改变，请重新计算以更新结果。");
+    setMessage("清单已修改，请重新计算差异。");
   }, []);
   const editRows = useCallback((update: (rows: FormRow[]) => FormRow[]) => {
     changeInput(null);
     setFormRows(update);
   }, [changeInput]);
+  function clearExample() {
+    resetPages();
+    setInput(null);
+    setFormRows([{ item: "", expected: "", received: "" }]);
+    setCalculation(null);
+    setUnsaved(false);
+    setMessage("");
+    setOnlyDifferences(false);
+    reveal(0, 0);
+  }
   function loadExample() {
     if (unsaved && !window.confirm("用示例替换未保存的输入和结果？")) return;
     setUnsaved(false);
     setCsvSource(null);
-    setInput(JSON.stringify(example, null, 2));
+    setInput(exampleText);
     resetPages();
     setFormRows(formRowsFor(example));
     setJsonMode(false);
@@ -275,7 +286,10 @@ export function LocalTaskPage() {
       for (const [index, row] of formRows.entries()) {
         const field = firstInvalid(row);
         if (field < 0) continue;
-        setInvalid("物品 " + (index+1) + (field === 0 ? " 的名称须为 1–128 字节。" : " 的数量须为 0 至 1,000,000,000 之间的整数。"));
+        const reason = field === 0
+          ? (row.item.trim() ? "请缩短物品名称，去掉换行或制表符。" : "请填写物品名称。")
+          : (field === 1 ? "应有数量" : "实收数量") + "请填 0 到 10 亿之间的整数。";
+        setInvalid("第 " + (index + 1) + " 行，" + reason);
         reveal(index, field);
         return;
       }
@@ -376,25 +390,24 @@ export function LocalTaskPage() {
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !busy) { event.preventDefault(); run(); }
     }}>
       <header className="page-heading task-hero">
-        <h1>核对数量</h1>
+        <div><h1>核对数量</h1>
+          <p className="task-intro">填入应有和实收数量，点“计算差异”，看看哪些物品多收或少收了。</p></div>
       </header>
       <nav className="task-stage-nav" aria-label="数量核对工作区">
         <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}>编辑清单</button>
         <button type="button" aria-pressed={view === 'result'} aria-controls="task-result-panel" onClick={() => openView('result')}>复核差异</button>
-        <button type="button" aria-pressed={view === 'history'} aria-controls="task-history-panel" onClick={() => openView('history')}>保存记录</button>
+        <button type="button" aria-pressed={view === 'history'} aria-controls="task-history-panel" onClick={() => openView('history')}>历史记录</button>
       </nav>
       <div className="local-task-grid">
         <section id="task-input-panel" className="task-panel task-input-panel">
-          <div className="task-section-heading"><h2 id="task-input-heading" tabIndex={-1}>清单</h2>
-          <button
-            disabled={busy}
-            onClick={loadExample}
-          >
-            填入示例
-          </button></div>
+          <div className="task-section-heading"><h2 id="task-input-heading" tabIndex={-1}>物品清单</h2>
+            {input === exampleText && !jsonMode && !calculation?.id
+              ? <button type="button" disabled={busy} onClick={clearExample}>清空示例</button>
+              : <button type="button" disabled={busy} onClick={loadExample}>填入示例</button>}
+          </div>
           <details>
             <summary>导入清单</summary>
-            <p id="reconciliation-csv-format">表头为「{csvHeader}」，最多 1,000 行。</p>
+            <p id="reconciliation-csv-format">下载示例表格，填入自己的数据，保留第一行「{csvHeader}」。最多 1,000 行，同名物品会合并计算。</p>
             <input id="reconciliation-csv" className="task-csv-file" aria-describedby="reconciliation-csv-format" type="file" accept=".csv,text/csv" disabled={busy}
               onChange={event => {
                 const file = event.currentTarget.files?.[0];
@@ -402,6 +415,10 @@ export function LocalTaskPage() {
                 void loadCsv(file);
               }} />
             <label htmlFor="reconciliation-csv" className="button task-csv-picker">选择 CSV 文件</label>
+            <button type="button" disabled={busy} onClick={() => download(
+              new Blob(['\uFEFF', csvHeader, '\r\n笔记本,5,4\r\n铅笔,10,12\r\n'], {type:'text/csv;charset=utf-8'}),
+              "inventory-template.csv"
+            )}>下载示例表格</button>
             {csvError && <p role="alert">{csvError}</p>}
             <div aria-live="polite">{csv && <>
               <p className="task-csv-preview">{csv.name} · {csv.lines.length} 行可导入</p>
@@ -410,25 +427,12 @@ export function LocalTaskPage() {
               {csv.issues.length > 0 && <ul>{csv.issues.slice(0, 10).map(issue => <li key={issue}>{issue}</li>)}</ul>}
               <button type="button" disabled={busy || csv.issues.length > 0} onClick={adoptCsv}>使用清单</button>
             </>}</div>
+            {!jsonMode && <button type="button" disabled={busy} onClick={() => {
+              setInput(requestText());
+              setJsonMode(true);
+              requestAnimationFrame(() => document.getElementById("task-input")?.focus());
+            }}>编辑 JSON</button>}
           </details>
-          <div className="task-actions task-view-switch" role="group" aria-label="输入格式">
-            <button
-              type="button"
-              disabled={busy || !jsonMode}
-              aria-pressed={!jsonMode}
-              onClick={showForm}
-            >
-              编辑物品
-            </button>
-            <button
-              type="button"
-              disabled={busy || jsonMode}
-              aria-pressed={jsonMode}
-              onClick={() => { setInput(requestText()); setJsonMode(true); }}
-            >
-              编辑 JSON
-            </button>
-          </div>
           {!jsonMode ? (
             <>
               {formRows.length > 1 && <p className="entry-hint">按 Enter 移到同列下一行，Shift + Enter 返回上一行。</p>}
@@ -465,6 +469,7 @@ export function LocalTaskPage() {
           ) : null}
           {jsonMode ? (
             <>
+              <button type="button" disabled={busy} onClick={showForm}>编辑物品</button>
               <label htmlFor="task-input">
                 应有数量与实收数量（JSON）
               </label>
@@ -490,7 +495,7 @@ export function LocalTaskPage() {
           {result ? (
             <>
               <div className="task-totals" data-balanced={result.balanced}>
-                <span className="task-result-symbol" aria-hidden="true">{result.balanced ? '=' : 'Δ'}</span>
+                <span className="task-result-symbol" aria-hidden="true">{result.balanced ? '✓' : '≠'}</span>
                 <strong>{result.rows.length} 种物品</strong>
                 <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
               </div>
@@ -502,7 +507,9 @@ export function LocalTaskPage() {
                 <label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences}
                   onChange={event => {setOnlyDifferences(event.target.checked);setResultPage(0);}} />仅看差异</label>
               </div>
-              <p className="export-scope" aria-live="polite">CSV 含筛选后的全部 {visibleRows.length} 项，JSON 保留完整结果。</p>
+              <p className="export-scope" aria-live="polite">{visibleRows.length === 0 ? "没有可下载的物品。" :
+                onlyDifferences || query.trim() ? <>只下载筛选出的 {visibleRows.length} 项，包含所有页。</> :
+                <>表格包含全部 {result.rows.length} 项。</>}</p>
               <PagePicker id="result-page" label="结果" page={resultPage} size={resultSize} total={visibleRows.length} change={setResultPage} />
               <div className="task-table" key={resultPage}>
                 <table>
@@ -522,8 +529,7 @@ export function LocalTaskPage() {
                         <td>{r.expected}</td>
                         <td>{r.received}</td>
                         <td>
-                          {r.difference > 0 ? "+" : ""}
-                          {r.difference}
+                          {r.difference === 0 ? "一致" : (r.difference > 0 ? "多收 " : "少收 ") + Math.abs(r.difference)}
                         </td>
                         {originalLines && <td>{originalLines.get(r.item)?.join("、")}</td>}
                       </tr>
@@ -531,9 +537,9 @@ export function LocalTaskPage() {
                   </tbody>
                 </table>
               </div>
-              {visibleRows.length === 0 && <p className="task-filter-empty">{query.trim() ? "没有匹配的物品，请清空搜索或调整筛选。" : "本次结果没有差异，仍可导出完整结果。"}</p>}
+              {visibleRows.length === 0 && <p className="task-filter-empty">{query.trim() ? "没有匹配的物品，请清空搜索或调整筛选。" : "数量全部一致。取消“仅看差异”就能下载完整表格。"}</p>}
               <div className="task-actions">
-                <button disabled={!visibleRows.length} onClick={() => {
+                <button className="button button-primary" disabled={!visibleRows.length} onClick={() => {
                   const lines = visibleRows.map(({ item, expected, received, difference }) => {
                     // Spreadsheet apps may evaluate names starting with a formula prefix.
                     const literal = /^\s*[=+@-]/u.test(item) ? "'" + item : item;
@@ -543,28 +549,27 @@ export function LocalTaskPage() {
                   });
                   const csv = [csvHeader + ',差异' + (originalLines ? ',CSV 原行' : ''), ...lines].join('\r\n') + '\r\n';
                   download(new Blob(['\uFEFF', csv], {type:'text/csv;charset=utf-8'}), onlyDifferences ? 'reconciliation-differences.csv' : 'reconciliation.csv');
-                }}>导出 CSV</button>
+                }}>下载表格</button>
                 <button onClick={save} disabled={!!storageError || alreadySaved} data-desktop-save="calculation">
                   {alreadySaved ? "已保存本次结果" : "保存记录"}
                 </button>
-                <button
-                  onClick={() => download(result, "reconciliation-result.json")}
-                >
-                  导出结果 JSON
-                </button>
-                <button
-                  onClick={exportRequest}
-                >
-                  导出输入 JSON
-                </button>
               </div>
+              {!nativeWorkspace() && <p className="save-scope">记录只保留到关闭标签页。需要长期保留，请下载表格。</p>}
+              <details className="task-more">
+                <summary>更多下载选项</summary>
+                <p>下载完整结果或原始清单，用于本机工具。不受上方筛选影响。</p>
+                <div className="task-actions">
+                  <button onClick={() => download(result, "reconciliation-result.json")}>导出结果 JSON</button>
+                  <button onClick={exportRequest}>导出输入 JSON</button>
+                </div>
+              </details>
             </>
-          ) : <div className="task-result-empty"><svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><rect x="17" y="10" width="86" height="78" rx="10"/><path d="M17 32h86M46 32v56M74 32v56M17 52h86M17 70h86"/></svg>{failed && <strong>当前输入尚不能读取</strong>}<p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。" : "计算后在这里显示差异。"}</p>{failed && <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>}</div>}
+          ) : <div className="task-result-empty"><svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><rect x="17" y="10" width="86" height="78" rx="10"/><path d="M17 32h86M46 32v56M74 32v56M17 52h86M17 70h86"/></svg>{failed && <strong>当前输入尚不能读取</strong>}<p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。" : "点“计算差异”查看结果。例如，应有 5 本，实收 4 本，会显示“少收 1”。"}</p>{failed && <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>}</div>}
         </section>
       </div>
       <section id="task-history-panel" className="task-panel task-history-panel">
         <h2 id="task-history-heading" tabIndex={-1}>保存的记录</h2>
-        {!nativeWorkspace() && <p>关闭标签页后记录会清空，需要保留请先导出。</p>}
+        {!nativeWorkspace() && <p>关闭标签页后记录会清空，需要保留请先下载。</p>}
         {history.length ? (
           history.map((item) => (
             <div className="saved-task" key={item.id}>
@@ -587,7 +592,7 @@ export function LocalTaskPage() {
                     setCalculation(item);
                     setFailed(false);
                     setUnsaved(false);
-                    setMessage("已打开保存的本机计算。");
+                    setMessage("已打开保存的记录。");
                     openView('result');
                   }
                 }}
