@@ -263,3 +263,41 @@ test("a full saved history retains every record and keeps the new result exporta
   expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(before);
   await expect(page.getByRole("button",{name:"导出结果 JSON",exact:true})).toBeEnabled();
 });
+
+
+test("pagination preserves absolute edits, hidden invalid rows and cross-page exports", async ({page}) => {
+  await page.goto("/#task");
+  const button = (name:string) => page.getByRole("button",{name,exact:true});
+  await page.getByText("导入清单",{exact:true}).click();
+  const rows = Array.from({length:101}, (_,i) => "carton-"+String(i+1).padStart(3,"0")+",9,8");
+  await page.getByLabel("选择 CSV 文件",{exact:true}).setInputFiles({
+    name:"items.csv",mimeType:"text/csv",
+    buffer:Buffer.from(["物品,应有数量,实收数量",...rows].join("\n")),
+  });
+  await button("使用清单").click();
+  await expect(page.locator(".quantity-editor fieldset")).toHaveCount(25);
+  await page.locator("#edit-page").selectOption("4");
+  const last = page.getByLabel("实收数量 101",{exact:true});
+  await last.fill("");
+  await page.locator("#edit-page").selectOption("0");
+  await button("计算差异").click();
+  await expect(last).toBeFocused();
+  await last.fill("9");
+  await button("计算差异").click();
+  await expect(page.locator("#task-result-panel tbody tr")).toHaveCount(50);
+  await page.locator("#result-page").selectOption("2");
+  await expect(page.getByRole("row",{name:/carton-101/})).toContainText("0");
+  await page.getByLabel("仅看差异").check();
+  await expect(page.locator("#result-page")).toHaveValue("0");
+  const search = page.locator("#task-search");
+  await search.fill("carton-0");
+  const [download] = await Promise.all([page.waitForEvent("download"),button("导出 CSV").click()]);
+  const data = await readFile(await download.path(),"utf8");
+  expect(data.trim().split("\n")).toHaveLength(100);
+  expect(data).toContain("carton-099");
+  expect(data).not.toContain("carton-100");
+  await search.fill("no such item");
+  await expect(button("导出 CSV")).toBeDisabled();
+  await search.press("Escape");
+  await expect(page.locator("#result-page")).toBeVisible();
+});

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { editorRows, example, reconcile, type Request } from "../reconcile";
+import { editorRows, example, reconcile, rowLimit, validItem, type Request } from "../reconcile";
 import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
 type FormRow = { item: string; expected: string; received: string };
 const formRowsFor = (request: Request): FormRow[] =>
@@ -100,7 +100,45 @@ const QuantityRow = memo(function QuantityRow({ row, index, busy, removable, edi
   );
 });
 
+const editSize = 25;
+const resultSize = 50;
+function PagePicker({id, label, page, size, total, change, busy}: {
+  id:string; label:string; page:number; size:number; total:number;
+  change:(next:number)=>void; busy?:boolean;
+}) {
+  const pages = Math.ceil(total / size);
+  if (pages < 2) return null;
+  return <div className="task-pagination" role="group" aria-label={label}>
+    <button type="button" disabled={busy || page === 0} onClick={()=>change(page-1)}>上一页</button>
+    <select id={id} disabled={busy} aria-label={label+"页码"} value={page} onChange={e=>change(Number(e.target.value))}>
+      {Array.from({length:pages},(_,i)=><option key={i} value={i}>
+        {i*size+1}–{Math.min(total,(i+1)*size)} / {total}
+      </option>)}
+    </select>
+    <button type="button" disabled={busy || page === pages-1} onClick={()=>change(page+1)}>下一页</button>
+  </div>;
+}
+
+function firstInvalid(row:FormRow) {
+  if (!validItem(row.item)) return 0;
+  for (const [index,value] of [row.expected,row.received].entries()) {
+    const quantity = Number(value);
+    if (!value.trim() || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > rowLimit) return index+1;
+  }
+  return -1;
+}
+
 export function LocalTaskPage() {
+  const [editPage, setEditPage] = useState(0);
+  const [resultPage, setResultPage] = useState(0);
+  const [query, setQuery] = useState("");
+  const [invalid, setInvalid] = useState("");
+  function resetPages() {
+    setEditPage(0);
+    setInvalid("");
+    setResultPage(0);
+    setQuery("");
+  }
   const [initial] = useState(read),
     [history, setHistory] = useState(initial.items),
     [input, setInput] = useState<string | null>(() => JSON.stringify(example, null, 2)),
@@ -169,6 +207,7 @@ export function LocalTaskPage() {
     }
     if (unsaved && !window.confirm("替换当前未保存的清单和结果？")) return;
     setInput(serialized);
+    resetPages();
     setFormRows(formRowsFor(csv.request));
     setCsvSource({ request: csv.request, lines: csv.lines });
     setCsv(null);
@@ -190,6 +229,7 @@ export function LocalTaskPage() {
   const editRows = useCallback((update: (rows: FormRow[]) => FormRow[]) => {
     setCsvSource(null);
     setUnsaved(true);
+    setInvalid("");
     setFormRows(update);
     setInput(null);
     setResult(null);
@@ -201,6 +241,7 @@ export function LocalTaskPage() {
     setUnsaved(false);
     setCsvSource(null);
     setInput(JSON.stringify(example, null, 2));
+    resetPages();
     setFormRows(formRowsFor(example));
     setJsonMode(false);
     setResult(null);
@@ -211,6 +252,7 @@ export function LocalTaskPage() {
   function showForm() {
     try {
       setFormRows(formRowsFor(JSON.parse(requestText())));
+      resetPages();
       setJsonMode(false);
     } catch {
       setFailed(true);
@@ -218,7 +260,27 @@ export function LocalTaskPage() {
       setMessage("请先修正 JSON 输入，再打开物品编辑器。");
     }
   }
+  const currentPage = Math.min(editPage, Math.max(0, Math.ceil(formRows.length / editSize)-1));
+  const offset = currentPage * editSize;
+  function reveal(index:number, field:number) {
+    setEditPage(Math.floor(index/editSize));
+    setView("input");
+    requestAnimationFrame(()=>document.querySelectorAll<HTMLFieldSetElement>(".quantity-editor fieldset")[index%editSize]
+      ?.querySelectorAll("input")[field]?.focus());
+  }
   function run() {
+    if (busy) return;
+    if (!jsonMode && input === null) {
+      const index = formRows.findIndex(row=>firstInvalid(row) !== -1);
+      if (index !== -1) {
+        const field = firstInvalid(formRows[index]);
+        setInvalid("物品 " + (index+1) + (field === 0 ? " 的名称须为 1–128 字节。" : " 的数量须为 0 至 1,000,000,000 之间的整数。"));
+        reveal(index, field);
+        return;
+      }
+    }
+    setResultPage(0);
+    setQuery("");
     setUnsaved(true);
     setResult(null);
     setBusy(true);
@@ -293,11 +355,22 @@ export function LocalTaskPage() {
       );
     }
   }
-  const differenceCount = result?.rows.filter(row => row.difference !== 0).length ?? 0;
+  const differences = useMemo(()=>result?.rows.filter(row=>row.difference !== 0) ?? [], [result]);
+  const differenceCount = differences.length;
+  const visibleRows = useMemo(()=>{
+    const rows = onlyDifferences ? differences : result?.rows ?? [];
+    const term = query.trim().toLowerCase();
+    return term ? rows.filter(row=>row.item.toLowerCase().includes(term)) : rows;
+  }, [query, onlyDifferences, differences, result]);
   const alreadySaved = savedCalculation?.result === result && history.some(row => row.id === savedCalculation?.id);
-  const visibleRows = result?.rows.filter(row => !onlyDifferences || row.difference !== 0) ?? [];
   return (
     <section className="page-section local-task-workspace" data-view={view} onKeyDown={(event) => {
+      if (event.nativeEvent.isComposing || event.repeat) return;
+      if (result && event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        setView("result");
+        requestAnimationFrame(()=>document.getElementById("task-search")?.focus());
+      }
       if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !busy) { event.preventDefault(); run(); }
     }}>
       <header className="page-heading task-hero">
@@ -356,21 +429,21 @@ export function LocalTaskPage() {
           </div>
           {!jsonMode ? (
             <>
-              <div className="quantity-editor">
-                {formRows.map((row, index) => (
-                  <QuantityRow key={index} row={row} index={index} busy={busy}
+              <PagePicker id="edit-page" label="清单" page={currentPage} size={editSize} total={formRows.length} change={setEditPage} busy={busy} />
+              {invalid && <p role="alert" className="row-problem">{invalid}</p>}
+              <div className="quantity-editor" key={currentPage}>
+                {formRows.slice(offset, offset+editSize).map((row, index) => (
+                  <QuantityRow key={offset+index} row={row} index={offset+index} busy={busy}
                     removable={formRows.length > 1} editRows={editRows} />
                 ))}
               </div>
               <button
                 type="button"
                 disabled={busy || formRows.length >= 1000}
-                onClick={() =>
-                  editRows(rows => [
-                    ...rows,
-                    { item: "", expected: "0", received: "0" },
-                  ])
-                }
+                onClick={() => {
+                  editRows(rows => [...rows, {item:"",expected:"0",received:"0"}]);
+                  reveal(formRows.length,0);
+                }}
               >
                 添加物品
               </button>
@@ -416,8 +489,17 @@ export function LocalTaskPage() {
                 <strong>{result.rows.length} 种物品</strong>
                 <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
               </div>
-              <div className="task-table-toolbar"><label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences} onChange={event => setOnlyDifferences(event.target.checked)} />仅看差异</label></div>
-              <div className="task-table">
+              <div className="task-table-toolbar">
+                <input id="task-search" type="search" placeholder="搜索物品" maxLength={128}
+                  aria-label="搜索核对结果" aria-keyshortcuts="Control+k Meta+k" title="Ctrl/⌘ + K"
+                  value={query} onChange={e=>{setQuery(e.target.value);setResultPage(0);}}
+                  onKeyDown={e=>{if(e.key === "Escape"){setQuery("");setResultPage(0);}}} />
+                <label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences}
+                  onChange={event => {setOnlyDifferences(event.target.checked);setResultPage(0);}} />仅看差异</label>
+              </div>
+              <p className="export-scope" aria-live="polite">CSV 含筛选后的全部 {visibleRows.length} 项，JSON 保留完整结果。</p>
+              <PagePicker id="result-page" label="结果" page={resultPage} size={resultSize} total={visibleRows.length} change={setResultPage} />
+              <div className="task-table" key={resultPage}>
                 <table>
                   <thead>
                     <tr>
@@ -429,7 +511,7 @@ export function LocalTaskPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map((r) => (
+                    {visibleRows.slice(resultPage*resultSize,(resultPage+1)*resultSize).map((r) => (
                       <tr key={r.item} data-difference={r.difference !== 0}>
                         <td>{r.item}</td>
                         <td>{r.expected}</td>
@@ -444,7 +526,7 @@ export function LocalTaskPage() {
                   </tbody>
                 </table>
               </div>
-              {onlyDifferences && visibleRows.length === 0 && <p className="task-filter-empty">本次结果没有差异，仍可导出完整结果。</p>}
+              {visibleRows.length === 0 && <p className="task-filter-empty">{query.trim() ? "没有匹配的物品，请清空搜索或调整筛选。" : "本次结果没有差异，仍可导出完整结果。"}</p>}
               <div className="task-actions">
                 <button disabled={!visibleRows.length} onClick={() => {
                   const lines = visibleRows.map(({ item, expected, received, difference }) => {
@@ -494,6 +576,7 @@ export function LocalTaskPage() {
                   ) {
                     setInput(item.csvLines ? JSON.stringify(item.input) : JSON.stringify(item.input, null, 2));
                     setCsvSource(item.csvLines ? { request: item.input, lines: item.csvLines } : null);
+                    resetPages();
                     setFormRows(formRowsFor(item.input));
                     setJsonMode(false);
                     setResult(item.result);
