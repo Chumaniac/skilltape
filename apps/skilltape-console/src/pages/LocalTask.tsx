@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { editorRows, example, reconcile, rowLimit, validItem, type Request } from "../reconcile";
+import { editorRows, example, reconcile, validQuantity, validItem, type Request } from "../reconcile";
 import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
 type FormRow = { item: string; expected: string; received: string };
 const formRowsFor = (request: Request): FormRow[] =>
@@ -102,7 +102,7 @@ const QuantityRow = memo(function QuantityRow({ row, index, busy, removable, edi
 
 const editSize = 25;
 const resultSize = 50;
-function PagePicker({id, label, page, size, total, change, busy}: {
+const PagePicker = memo(function PagePicker({id, label, page, size, total, change, busy}: {
   id:string; label:string; page:number; size:number; total:number;
   change:(next:number)=>void; busy?:boolean;
 }) {
@@ -117,13 +117,12 @@ function PagePicker({id, label, page, size, total, change, busy}: {
     </select>
     <button type="button" disabled={busy || page === pages-1} onClick={()=>change(page+1)}>下一页</button>
   </div>;
-}
+});
 
 function firstInvalid(row:FormRow) {
   if (!validItem(row.item)) return 0;
   for (const [index,value] of [row.expected,row.received].entries()) {
-    const quantity = Number(value);
-    if (!value.trim() || !Number.isSafeInteger(quantity) || quantity < 0 || quantity > rowLimit) return index+1;
+    if (!value.trim() || !validQuantity(Number(value))) return index+1;
   }
   return -1;
 }
@@ -139,15 +138,13 @@ export function LocalTaskPage() {
     setResultPage(0);
     setQuery("");
   }
-  const [initial] = useState(read),
-    [history, setHistory] = useState(initial.items),
+  const [{ items:history, error:storageError }, setHistory] = useState(read),
     [input, setInput] = useState<string | null>(() => JSON.stringify(example, null, 2)),
     [formRows, setFormRows] = useState<FormRow[]>(() => formRowsFor(example)),
     [jsonMode, setJsonMode] = useState(false),
     [onlyDifferences, setOnlyDifferences] = useState(false),
-    [result, setResult] = useState<Result | null>(null),
-    [savedCalculation, setSavedCalculation] = useState<Saved | null>(null),
-    [message, setMessage] = useState(initial.error),
+    [calculation, setCalculation] = useState<{input:Request; result:Result; id?:string} | null>(null),
+    [message, setMessage] = useState(storageError),
     [csv, setCsv] = useState<(ReturnType<typeof previewReconciliationCsv> & { name: string }) | null>(null),
     [csvError, setCsvError] = useState(""),
     [csvSource, setCsvSource] = useState<CsvSource | null>(null),
@@ -157,6 +154,7 @@ export function LocalTaskPage() {
     [view, setView] = useState<'input' | 'result' | 'history'>('input'),
     generation = useRef(0),
     csvGeneration = useRef(0);
+  const result = calculation?.result;
   const originalLines = useMemo(() => {
     if (!csvSource) return null;
     const byItem = new Map<string, number[]>();
@@ -212,7 +210,7 @@ export function LocalTaskPage() {
     setCsvSource({ request: csv.request, lines: csv.lines });
     setCsv(null);
     setUnsaved(true);
-    setResult(null);
+    setCalculation(null);
     setFailed(false);
     setJsonMode(false);
     setMessage("");
@@ -226,16 +224,19 @@ export function LocalTaskPage() {
     }));
     return JSON.stringify({ expected: quantities("expected"), received: quantities("received") }, null, 2);
   }
-  const editRows = useCallback((update: (rows: FormRow[]) => FormRow[]) => {
+  const changeInput = useCallback((text: string | null) => {
     setCsvSource(null);
     setUnsaved(true);
     setInvalid("");
-    setFormRows(update);
-    setInput(null);
-    setResult(null);
+    setInput(text);
+    setCalculation(null);
     setFailed(false);
     setMessage("输入已改变，请重新计算以更新结果。");
   }, []);
+  const editRows = useCallback((update: (rows: FormRow[]) => FormRow[]) => {
+    changeInput(null);
+    setFormRows(update);
+  }, [changeInput]);
   function loadExample() {
     if (unsaved && !window.confirm("用示例替换未保存的输入和结果？")) return;
     setUnsaved(false);
@@ -244,7 +245,7 @@ export function LocalTaskPage() {
     resetPages();
     setFormRows(formRowsFor(example));
     setJsonMode(false);
-    setResult(null);
+    setCalculation(null);
     setFailed(false);
     setMessage("示例已填入，尚未计算。");
     openView('input');
@@ -271,9 +272,9 @@ export function LocalTaskPage() {
   function run() {
     if (busy) return;
     if (!jsonMode && input === null) {
-      const index = formRows.findIndex(row=>firstInvalid(row) !== -1);
-      if (index !== -1) {
-        const field = firstInvalid(formRows[index]);
+      for (const [index, row] of formRows.entries()) {
+        const field = firstInvalid(row);
+        if (field < 0) continue;
         setInvalid("物品 " + (index+1) + (field === 0 ? " 的名称须为 1–128 字节。" : " 的数量须为 0 至 1,000,000,000 之间的整数。"));
         reveal(index, field);
         return;
@@ -282,7 +283,7 @@ export function LocalTaskPage() {
     setResultPage(0);
     setQuery("");
     setUnsaved(true);
-    setResult(null);
+    setCalculation(null);
     setBusy(true);
     setFailed(false);
     setMessage("正在核对数量…");
@@ -292,7 +293,8 @@ export function LocalTaskPage() {
       try {
         const text = requestText();
         if (new TextEncoder().encode(text).length > 256000) throw Error("输入上限为256 KB。");
-        setResult(reconcile(JSON.parse(text)));
+        const request: Request = JSON.parse(text);
+        setCalculation({input:request, result:reconcile(request)});
         openView('result');
         setMessage("");
       } catch (e) {
@@ -309,11 +311,18 @@ export function LocalTaskPage() {
     if (latest.error) throw Error(latest.error);
     return latest.items;
   }
+  function writeHistory(items: Saved[]) {
+    const raw = JSON.stringify({version:1, items});
+    if (raw.length > 512000) throw Error("本地历史已满，请先导出本次结果，再移除旧记录。");
+    savedStorage().setItem(key,raw);
+    setHistory({items,error:""});
+  }
   function exportRequest() {
-    const request: Request = JSON.parse(requestText());
+    if (!calculation) return;
+    const request = calculation.input;
     const quantities = (rows: Request["expected"]) => rows.map(({item, quantity}) => ({item, quantity}));
     const value = {expected: quantities(request.expected), received: quantities(request.received)};
-    if ([...value.expected, ...value.received].some(row => /[\u0080-\u009f\ud800-\udfff]/u.test(row.item))) {
+    if ([value.expected, value.received].some(rows => rows.some(row => /[\u0080-\u009f\ud800-\udfff]/u.test(row.item)))) {
       setMessage("物品名称含本机任务不支持的字符。请修正输入后重算。");
       return;
     }
@@ -321,30 +330,23 @@ export function LocalTaskPage() {
   }
   function save() {
     try {
-      if (!result) return;
-      if (initial.error) throw Error(initial.error);
+      if (!calculation) return;
+      if (storageError) throw Error(storageError);
       const stored = latestHistory();
-      if (savedCalculation?.result === result && stored.some(row => row.id === savedCalculation.id)) return;
+      if (stored.some(row => row.id === calculation.id)) return;
       if (stored.length >= 20) {
-        setHistory(stored);
+        setHistory({items:stored,error:""});
         throw Error("已保存 20 条，记录已满。请先导出本次结果，或到保存记录中移除一条后再保存。");
       }
       const record = {
         id: newId(),
         at: new Date().toISOString(),
-        input: JSON.parse(requestText()) as Request,
-        result,
+        input: calculation.input,
+        result: calculation.result,
         ...(csvSource ? { csvLines: csvSource.lines } : {}),
       };
-      const next = [record, ...stored],
-        raw = JSON.stringify({ version: 1, items: next });
-      if (raw.length > 512000)
-        throw Error(
-          "本地历史已满，请先导出当前结果，再移除旧记录。",
-        );
-      savedStorage().setItem(key, raw);
-      setHistory(next);
-      setSavedCalculation(record);
+      writeHistory([record, ...stored]);
+      setCalculation(record);
       setUnsaved(false);
       setMessage(nativeWorkspace() ? "" : "关闭标签页前请导出要保留的记录。");
     } catch (e) {
@@ -362,10 +364,10 @@ export function LocalTaskPage() {
     const term = query.trim().toLowerCase();
     return term ? rows.filter(row=>row.item.toLowerCase().includes(term)) : rows;
   }, [query, onlyDifferences, differences, result]);
-  const alreadySaved = savedCalculation?.result === result && history.some(row => row.id === savedCalculation?.id);
+  const alreadySaved = !!calculation?.id && history.some(row => row.id === calculation.id);
   return (
     <section className="page-section local-task-workspace" data-view={view} onKeyDown={(event) => {
-      if (event.nativeEvent.isComposing || event.repeat) return;
+      if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat) return;
       if (result && event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         setView("result");
@@ -429,9 +431,21 @@ export function LocalTaskPage() {
           </div>
           {!jsonMode ? (
             <>
+              {formRows.length > 1 && <p className="entry-hint">按 Enter 移到同列下一行，Shift + Enter 返回上一行。</p>}
               <PagePicker id="edit-page" label="清单" page={currentPage} size={editSize} total={formRows.length} change={setEditPage} busy={busy} />
               {invalid && <p role="alert" className="row-problem">{invalid}</p>}
-              <div className="quantity-editor" key={currentPage}>
+              <div className="quantity-editor" key={currentPage} onKeyDown={event => {
+                if (event.key !== "Enter" || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+                    event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+                    !(event.target instanceof HTMLInputElement)) return;
+                const row = event.target.closest("fieldset");
+                if (!row) return;
+                const field = Array.from(row.querySelectorAll("input")).indexOf(event.target);
+                const next = offset + Array.from(event.currentTarget.children).indexOf(row) + (event.shiftKey ? -1 : 1);
+                if (field < 0 || next < 0 || next >= formRows.length) return;
+                event.preventDefault();
+                reveal(next, field);
+              }}>
                 {formRows.slice(offset, offset+editSize).map((row, index) => (
                   <QuantityRow key={offset+index} row={row} index={offset+index} busy={busy}
                     removable={formRows.length > 1} editRows={editRows} />
@@ -460,16 +474,7 @@ export function LocalTaskPage() {
                 maxLength={256000}
                 value={input ?? ""}
                 disabled={busy}
-                onChange={(e) => {
-                  setUnsaved(true);
-                  setCsvSource(null);
-                  setInput(e.target.value);
-                  setResult(null);
-                  setFailed(false);
-                  setMessage(
-                    "输入已改变，请重新计算以更新结果。",
-                  );
-                }}
+                onChange={e => changeInput(e.target.value)}
               />
             </>
           ) : null}
@@ -493,7 +498,7 @@ export function LocalTaskPage() {
                 <input id="task-search" type="search" placeholder="搜索物品" maxLength={128}
                   aria-label="搜索核对结果" aria-keyshortcuts="Control+k Meta+k" title="Ctrl/⌘ + K"
                   value={query} onChange={e=>{setQuery(e.target.value);setResultPage(0);}}
-                  onKeyDown={e=>{if(e.key === "Escape"){setQuery("");setResultPage(0);}}} />
+                  onKeyDown={e=>{if(e.key === "Escape" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229){setQuery("");setResultPage(0);}}} />
                 <label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences}
                   onChange={event => {setOnlyDifferences(event.target.checked);setResultPage(0);}} />仅看差异</label>
               </div>
@@ -539,7 +544,7 @@ export function LocalTaskPage() {
                   const csv = [csvHeader + ',差异' + (originalLines ? ',CSV 原行' : ''), ...lines].join('\r\n') + '\r\n';
                   download(new Blob(['\uFEFF', csv], {type:'text/csv;charset=utf-8'}), onlyDifferences ? 'reconciliation-differences.csv' : 'reconciliation.csv');
                 }}>导出 CSV</button>
-                <button onClick={save} disabled={!!initial.error || alreadySaved} data-desktop-save="calculation">
+                <button onClick={save} disabled={!!storageError || alreadySaved} data-desktop-save="calculation">
                   {alreadySaved ? "已保存本次结果" : "保存记录"}
                 </button>
                 <button
@@ -579,8 +584,7 @@ export function LocalTaskPage() {
                     resetPages();
                     setFormRows(formRowsFor(item.input));
                     setJsonMode(false);
-                    setResult(item.result);
-                    setSavedCalculation(item);
+                    setCalculation(item);
                     setFailed(false);
                     setUnsaved(false);
                     setMessage("已打开保存的本机计算。");
@@ -600,11 +604,7 @@ export function LocalTaskPage() {
                   if (window.confirm("移除这条本地保存记录？")) {
                     try {
                       const next = latestHistory().filter((n) => n.id !== item.id);
-                      savedStorage().setItem(
-                        key,
-                        JSON.stringify({ version: 1, items: next }),
-                      );
-                      setHistory(next);
+                      writeHistory(next);
                     } catch (error) {
                       setMessage(error instanceof Error ? error.message : "无法更新本地历史。");
                     }

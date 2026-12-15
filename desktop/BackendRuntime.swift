@@ -23,19 +23,20 @@ struct LaunchConfiguration: Decodable {
 private final class ReadinessProbe: NSObject, URLSessionDataDelegate {
   private var bytes = Data()
   private var accepted = false
-  private var session: URLSession?
   private let marker: String
-  private var completion: ((Bool) -> Void)?
-  init(url: URL, marker: String, completion: @escaping (Bool) -> Void) {
+  private let completion: (Bool) -> Void
+  init(marker: String, completion: @escaping (Bool) -> Void) {
     self.marker = marker
     self.completion = completion
-    super.init()
+  }
+  func session() -> URLSession {
     let config = URLSessionConfiguration.ephemeral
     config.timeoutIntervalForRequest = 1
     config.timeoutIntervalForResource = 2
     config.httpMaximumConnectionsPerHost = 1
-    session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
-    session!.dataTask(with: url).resume()
+    config.urlCache = nil
+    config.httpShouldSetCookies = false
+    return URLSession(configuration: config, delegate: self, delegateQueue: nil)
   }
   func urlSession(
     _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
@@ -61,19 +62,17 @@ private final class ReadinessProbe: NSObject, URLSessionDataDelegate {
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
     let success =
       accepted && error == nil && (String(data: bytes, encoding: .utf8)?.contains(marker) ?? false)
-    let done = completion
-    completion = nil
-    bytes.removeAll()
-    session.finishTasksAndInvalidate()
-    self.session = nil
-    DispatchQueue.main.async { done?(success) }
+    // Exactly one request is in flight. Reset before handing the next retry to the main queue.
+    accepted = false
+    bytes.removeAll(keepingCapacity: true)
+    DispatchQueue.main.async { [completion] in completion(success) }
   }
 }
 
 /// Starts only its configured child. Existing service ownership stays with project launchers.
 final class BackendRuntime {
   private var child: Process?
-  private var activeProbe: ReadinessProbe?
+  private var activeProbe: URLSession?
   private var finished = false
   private var generation = 0
   private let configuration: LaunchConfiguration
@@ -101,6 +100,8 @@ final class BackendRuntime {
   }
   func start(url: URL, workspace: String, completion: @escaping (Bool) -> Void) {
     generation += 1
+    activeProbe?.invalidateAndCancel()
+    activeProbe = nil
     let currentGeneration = generation
     finished = false
     func resolve(_ value: String) -> String {
@@ -148,6 +149,16 @@ final class BackendRuntime {
       }
     }
     let deadline = ProcessInfo.processInfo.systemUptime + startupTimeout
+    let statePath =
+      self.smoke ? self.configuration.smokeManagedStateFile : self.configuration.managedStateFile
+    let scriptPath =
+      self.smoke
+      ? self.configuration.smokeManagedScript ?? self.configuration.managedScript
+      : self.configuration.managedScript
+    let state = statePath.map { URL(fileURLWithPath: resolve($0)) }
+    let script = scriptPath.map(resolve)
+    let workingDirectory = resolve(configuration.workingDirectory)
+    let healthURL = url.appendingPathComponent(configuration.healthPath)
     func probe() {
       guard !self.finished, self.generation == currentGeneration else { return }
       if ProcessInfo.processInfo.systemUptime > deadline
@@ -157,43 +168,38 @@ final class BackendRuntime {
         completion(false)
         return
       }
-      let statePath =
-        self.smoke ? self.configuration.smokeManagedStateFile : self.configuration.managedStateFile
-      let scriptPath =
-        self.smoke
-        ? self.configuration.smokeManagedScript ?? self.configuration.managedScript
-        : self.configuration.managedScript
-      let state = statePath.map { URL(fileURLWithPath: resolve($0)) }
-      let script = scriptPath.map(resolve)
       DispatchQueue.global(qos: .userInitiated).async {
         let owned = ServiceOwnership.verified(
           port: UInt16(url.port!), child: process, state: state, script: script,
-          workingDirectory: resolve(self.configuration.workingDirectory))
+          workingDirectory: workingDirectory)
         DispatchQueue.main.async {
           guard !self.finished, self.generation == currentGeneration else { return }
           guard owned else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: probe)
             return
           }
-          self.activeProbe = ReadinessProbe(
-            url: url.appendingPathComponent(self.configuration.healthPath),
-            marker: self.configuration.healthMarker
-          ) { ready in
-            self.activeProbe = nil
-            guard !self.finished, self.generation == currentGeneration else { return }
-            if ready {
+          if self.activeProbe == nil {
+            self.activeProbe = ReadinessProbe(marker: self.configuration.healthMarker) { ready in
+              guard !self.finished, self.generation == currentGeneration else { return }
+              guard ready else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: probe)
+                return
+              }
               self.finished = true
+              self.activeProbe?.finishTasksAndInvalidate()
+              self.activeProbe = nil
               completion(true)
-            } else {
-              DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: probe)
-            }
+            }.session()
           }
+          self.activeProbe?.dataTask(with: healthURL).resume()
         }
       }
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: probe)
   }
   func stop() {
+    activeProbe?.invalidateAndCancel()
+    activeProbe = nil
     finished = true
     generation += 1
     if smoke || configuration.stopOnQuit, let process = child, process.isRunning {
