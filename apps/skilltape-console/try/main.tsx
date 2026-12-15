@@ -45,8 +45,7 @@ createRoot(document.getElementById('root')!).render(<RenderBoundary>
     <a href="https://github.com/Chumaniac/skilltape">下载与安装 ↗</a><ThemeToggle /></header>
   <main id="main-content" className="trial-content">
     <section className="trial-guide" aria-label="SkillTape 使用说明">
-      <strong>录制命令，重放任务，对比结果。</strong>
-      <p>网页示例用于核对库存。录制命令请下载本机版，重放支持 macOS 和 Linux。</p>
+      <p><strong>库存核对示例</strong>下载本机版可录制命令，重放支持 macOS 和 Linux。</p>
       <details>
         <summary>在电脑上复用清单</summary>
         <ol>

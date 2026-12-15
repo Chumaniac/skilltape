@@ -381,3 +381,19 @@ test("start with an empty list and recover the example without overwriting edits
   await expect(first).toHaveValue("笔记本");
   await expect(page.locator(".quantity-editor fieldset")).toHaveCount(2);
 });
+
+test("inventory counts cover the entire list and a discrepancy opens its received quantity", async ({ page }) => {
+  await page.goto("/#task");
+  await page.getByLabel("实收数量 2", {exact:true}).fill("12");
+  await page.getByRole("button", {name:"计算差异", exact:true}).click();
+  await page.locator("#task-search").fill("铅笔");
+  const summary = page.locator(".task-totals");
+  for (const count of ["少收 1 种", "多收 1 种", "一致 0 种"]) {
+    await expect(summary.getByText(count, {exact:true})).toBeVisible();
+  }
+  await page.getByRole("button", {name:"铅笔，修改实收数量"}).click();
+  const field = page.getByLabel("实收数量 2", {exact:true});
+  await expect(field).toBeFocused();
+  await field.fill("10");
+  await expect(summary).toHaveCount(0);
+});
