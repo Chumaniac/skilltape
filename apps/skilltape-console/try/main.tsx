@@ -43,5 +43,19 @@ function ThemeToggle() {
 createRoot(document.getElementById('root')!).render(<RenderBoundary>
   <header className="trial-nav"><img src={mark} width="32" height="32" alt="" /><strong>SkillTape</strong>
     <a href="https://github.com/Chumaniac/skilltape">查看安装说明 ↗</a><ThemeToggle /></header>
-  <main id="main-content" className="trial-content"><LocalTaskPage /></main>
+  <main id="main-content" className="trial-content">
+    <section className="trial-guide" aria-label="SkillTape 使用说明">
+      <strong>把常用命令录下来，下次重放并核对结果。</strong>
+      <p>这里用库存清单演示怎样准备数据、检查差异。录制和重放命令需要安装本机工具。</p>
+      <details>
+        <summary>怎样把这份清单带到电脑上重做？</summary>
+        <ol>
+          <li>在下方改一项实收数量，点“计算差异”。</li>
+          <li>展开“更多下载选项”，点“导出输入 JSON”，保存清单文件。</li>
+          <li>按<a href="https://github.com/Chumaniac/skilltape#快速开始" target="_blank" rel="noopener noreferrer">本机运行步骤</a>用同一份清单再次核对。网页不会执行电脑上的命令。</li>
+        </ol>
+      </details>
+    </section>
+    <LocalTaskPage />
+  </main>
 </RenderBoundary>)

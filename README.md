@@ -6,15 +6,25 @@
 
 [![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
-把本机的一次命令流程录下来，编成可以重放的 Skill，分享之前先在沙箱里验证一遍。目前是测试版。
+每周都要运行同一组命令、核对结果，再把文件交给同事？SkillTape 把命令和输入保存成可重复执行的任务，让你在隔离环境里重放，查看哪里失败、结果有没有变化。目前为测试版。
 
-**[在线试用数量核对 →](https://chumaniac.github.io/skilltape/)** · [下载 v0.5.2](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
+**[用库存清单体验一次核对](https://chumaniac.github.io/skilltape/)** · [安装本机工具](docs/guides/installation.md) · [下载 v0.5.2](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
 
-[![SkillTape 数量核对页面：左边填写应有与实收数量，右边显示差异](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
+| 你想做什么 | 从哪里开始 |
+| --- | --- |
+| 先看一个任务如何得到结果 | 网页示例中，改一项实收数量，点「计算差异」，筛出多收和少收的物品，下载表格。 |
+| 用同一份清单在电脑上重做 | 展开「更多下载选项」，选择「导出输入 JSON」，按[快速开始](#快速开始)在本机运行示例任务。 |
+| 录下自己的工作流程 | 使用[本机命令行工具](docs/guides/quickstart.md)。网页不会录制或执行你电脑上的命令。当前可在 macOS 和 Linux 上重放。 |
 
-在线页面跟随系统的浅色或深色外观，右上角的按钮可以切换。连续录入时，按 Enter 沿同一列移到下一行，按 Shift + Enter 返回上一行，翻页时也能保持焦点。按 Ctrl/⌘ + Enter 计算差异。
+[![SkillTape 库存示例，填写清单后查看多收和少收的物品](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
-用「导入清单」打开 UTF-8 CSV。表头为「物品,应有数量,实收数量」，最多 1,000 行。结果表和 CSV 导出会标出原始行号。手动编辑后，行号不再适用。清单每页 25 行，结果每页 50 项。按 **Ctrl/⌘ + K** 搜索结果，Esc 清空。CSV 导出所有命中项，JSON 和保存的记录始终包含完整结果。
+<details><summary>如何导入自己的清单、筛选和下载</summary>
+
+展开「导入清单」，下载示例表格后替换数据，保留第一行「物品,应有数量,实收数量」。请用 UTF-8 编码的 CSV 文件，最多 1,000 行。清单每页 25 行，结果每页 50 项。手动改过清单后，结果不再显示原始行号。
+
+按 Enter 到下一行，Shift + Enter 回上一行，Ctrl/⌘ + Enter 计算，Ctrl/⌘ + K 搜索，Esc 清空。下载的表格包含所有页内符合筛选条件的物品。JSON 和已保存记录保留完整结果，关闭网页前请下载要保留的文件。
+
+</details>
 
 ## 可以做什么
 
