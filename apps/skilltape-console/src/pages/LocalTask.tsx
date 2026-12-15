@@ -371,7 +371,16 @@ export function LocalTaskPage() {
       );
     }
   }
-  const differences = useMemo(()=>result?.rows.filter(row=>row.difference !== 0) ?? [], [result]);
+  const { differences, shortCount } = useMemo(() => {
+    const differences: Result["rows"] = [];
+    let shortCount = 0;
+    for (const row of result?.rows ?? []) {
+      if (row.difference === 0) continue;
+      differences.push(row);
+      if (row.difference < 0) shortCount++;
+    }
+    return { differences, shortCount };
+  }, [result]);
   const differenceCount = differences.length;
   const visibleRows = useMemo(()=>{
     const rows = onlyDifferences ? differences : result?.rows ?? [];
@@ -391,7 +400,7 @@ export function LocalTaskPage() {
     }}>
       <header className="page-heading task-hero">
         <div><h1>核对数量</h1>
-          <p className="task-intro">填入应有和实收数量，点“计算差异”，看看哪些物品多收或少收了。</p></div>
+          <p className="task-intro">填入应有和实收数量，计算每种物品多收或少收了多少。</p></div>
       </header>
       <nav className="task-stage-nav" aria-label="数量核对工作区">
         <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}>编辑清单</button>
@@ -495,9 +504,15 @@ export function LocalTaskPage() {
           {result ? (
             <>
               <div className="task-totals" data-balanced={result.balanced}>
-                <span className="task-result-symbol" aria-hidden="true">{result.balanced ? '✓' : '≠'}</span>
-                <strong>{result.rows.length} 种物品</strong>
-                <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
+                <div>
+                  <strong>{result.rows.length} 种物品</strong>
+                  <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
+                </div>
+                <ul aria-label="全部物品统计">
+                  <li>少收 <b>{shortCount}</b> 种</li>
+                  <li>多收 <b>{differenceCount - shortCount}</b> 种</li>
+                  <li>一致 <b>{result.rows.length - differenceCount}</b> 种</li>
+                </ul>
               </div>
               <div className="task-table-toolbar">
                 <input id="task-search" type="search" placeholder="搜索物品" maxLength={128}
@@ -525,7 +540,13 @@ export function LocalTaskPage() {
                   <tbody>
                     {visibleRows.slice(resultPage*resultSize,(resultPage+1)*resultSize).map((r) => (
                       <tr key={r.item} data-difference={r.difference !== 0}>
-                        <td>{r.item}</td>
+                        <td>{!jsonMode && r.difference !== 0 ? (
+                          <button type="button" className="task-jump" aria-label={r.item + "，修改实收数量"}
+                            onClick={() => {
+                              const first = formRows.findIndex(row => row.item === r.item);
+                              if (first >= 0) reveal(first, 2);
+                            }}>{r.item}</button>
+                        ) : r.item}</td>
                         <td>{r.expected}</td>
                         <td>{r.received}</td>
                         <td>
