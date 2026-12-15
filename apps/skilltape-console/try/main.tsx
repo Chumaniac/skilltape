@@ -42,6 +42,6 @@ function ThemeToggle() {
 
 createRoot(document.getElementById('root')!).render(<RenderBoundary>
   <header className="trial-nav"><img src={mark} width="32" height="32" alt="" /><strong>SkillTape</strong>
-    <a href="https://github.com/Chumaniac/skilltape">源码与本机安装 ↗</a><ThemeToggle /></header>
+    <a href="https://github.com/Chumaniac/skilltape">查看安装说明 ↗</a><ThemeToggle /></header>
   <main id="main-content" className="trial-content"><LocalTaskPage /></main>
 </RenderBoundary>)

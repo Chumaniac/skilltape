@@ -32,7 +32,7 @@
 
 不需要账号、密钥或环境变量。
 
-1. 在[在线页面](https://chumaniac.github.io/skilltape/)填好数量，选择「导出输入 JSON」，下载 `request.json`。
+1. 在[在线页面](https://chumaniac.github.io/skilltape/)填好数量，点击「计算差异」，再展开「更多下载选项」，选择「导出输入 JSON」，下载 `request.json`。
 2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
 3. 运行任务。`inputs` 和 `run` 必须是还不存在的目录。
 

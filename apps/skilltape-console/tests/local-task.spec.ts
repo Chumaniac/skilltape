@@ -27,7 +27,7 @@ test("CSV import previews duplicate and invalid rows and preserves source lines"
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "打开", exact: true }).click();
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出 CSV", exact: true }).click();
+  await page.getByRole("button", { name: "下载表格", exact: true }).click();
   const output = await readFile((await (await pending).path())!, "utf8");
   expect(output).toContain('物品,应有数量,实收数量,差异,CSV 原行');
   expect(output).toContain('"纸,蓝",6,5,-1,"2、4"');
@@ -49,6 +49,7 @@ test("local reconciliation saves, restores and exports a calculation without a R
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "打开", exact: true }).click();
   await expect(page.getByText("1 项差异", { exact: true })).toBeVisible();
+  await page.getByText("更多下载选项", {exact:true}).click();
   const downloaded = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "导出结果 JSON", exact: true })
@@ -66,8 +67,10 @@ test("edited and invalid input cannot keep an earlier calculated result", async 
     .getByRole("button", { name: "计算差异", exact: true })
     .click();
   await expect(page.getByText("1 项差异", { exact: true })).toBeVisible();
+  await page.getByText("导入清单", {exact:true}).click();
   await page.getByRole("button", { name: "编辑 JSON", exact: true }).click();
   await page.getByLabel("应有数量与实收数量（JSON）").fill("{bad");
+  await expect(page.locator(".task-more")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "导出结果 JSON", exact: true }),
   ).toHaveCount(0);
@@ -99,6 +102,7 @@ test("corrupt saved history is preserved while new results remain exportable", a
   expect(await page.evaluate((k) => sessionStorage.getItem(k), key)).toBe(
     "corrupt-original",
   );
+  await page.getByText("更多下载选项", {exact:true}).click();
   await expect(
     page.getByRole("button", { name: "导出结果 JSON", exact: true }),
   ).toBeEnabled();
@@ -140,6 +144,7 @@ test("item editor updates real quantities without requiring JSON", async ({
   await page
     .getByRole("button", { name: "计算差异", exact: true })
     .click();
+  await expect(page.locator(".task-more")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "导出结果 JSON", exact: true }),
   ).toHaveCount(0);
@@ -147,6 +152,7 @@ test("item editor updates real quantities without requiring JSON", async ({
 
 test("rows of one item that total past the row limit stay editable in the item editor", async ({ page }) => {
   await page.goto("/#task");
+  await page.getByText("导入清单", {exact:true}).click();
   await page.getByRole("button", { name: "编辑 JSON", exact: true }).click();
   await page.getByLabel("应有数量与实收数量（JSON）").fill(JSON.stringify({
     expected: [{ item: "纸", quantity: 1000000000 }, { item: "纸", quantity: 1000000000 }],
@@ -170,6 +176,7 @@ test("difference-only viewing keeps the full result available for export", async
   await page.getByRole("checkbox", { name: "仅看差异", exact: true }).check();
   await expect(page.locator(".task-table tbody tr")).toHaveCount(1);
   await expect(page.locator(".task-table tbody")).toContainText("笔记本");
+  await page.getByText("更多下载选项", {exact:true}).click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出结果 JSON", exact: true }).click();
   const exported = JSON.parse(await readFile((await (await pending).path())!, "utf8"));
@@ -184,6 +191,7 @@ test("the interface stays Chinese in an English browser and JSON keeps stable ke
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.getByRole('heading', { name: '核对数量', exact: true })).toBeVisible();
   await expect(page.getByLabel('物品名称 1', { exact: true })).toHaveValue('笔记本');
+  await page.getByText("导入清单", {exact:true}).click();
   await page.getByRole('button', { name: '编辑 JSON', exact: true }).click();
   const input = page.getByLabel('应有数量与实收数量（JSON）');
   const request = JSON.parse(await input.inputValue());
@@ -191,6 +199,7 @@ test("the interface stays Chinese in an English browser and JSON keeps stable ke
   await input.fill('{bad');
   await page.getByRole('button', { name: '计算差异', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('JSON 格式有误，请检查括号、逗号和引号。');
+  await expect(page.locator(".task-more")).toHaveCount(0);
   await expect(page.getByRole('button', { name: '导出结果 JSON', exact: true })).toHaveCount(0);
 });
 
@@ -217,6 +226,7 @@ test("a history that becomes unreadable after opening is never overwritten", asy
 test("CSV carries the filtered rows and treats a formula-like item as text", async ({ page }) => {
   await page.goto("/#task");
   const name = '=SUM(1,2)"纸"';
+  await page.getByText("导入清单", {exact:true}).click();
   await page.getByRole("button",{name:"编辑 JSON",exact:true}).click();
   await page.getByLabel("应有数量与实收数量（JSON）").fill(JSON.stringify({
     expected:[{item:name,quantity:4},{item:"相符",quantity:1}], received:[{item:"相符",quantity:1}]
@@ -224,7 +234,7 @@ test("CSV carries the filtered rows and treats a formula-like item as text", asy
   await page.getByRole("button",{name:"计算差异",exact:true}).click();
   await page.getByLabel("仅看差异").check();
   const [download] = await Promise.all([
-    page.waitForEvent("download"), page.getByRole("button",{name:"导出 CSV"}).click()
+    page.waitForEvent("download"), page.getByRole("button",{name:"下载表格"}).click()
   ]);
   expect(download.suggestedFilename()).toBe("reconciliation-differences.csv");
   expect(await readFile((await download.path())!, "utf8")).toBe("\uFEFF物品,应有数量,实收数量,差异\r\n\"'=SUM(1,2)\"\"纸\"\"\",4,0,-4\r\n");
@@ -233,6 +243,7 @@ test("CSV carries the filtered rows and treats a formula-like item as text", asy
 test('invalid input is reported and the retained draft is restored on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#task');
+  await page.getByText("导入清单", {exact:true}).click();
   await page.getByRole('button', { name: '编辑 JSON', exact: true }).click();
   const draft = page.getByLabel('应有数量与实收数量（JSON）');
   await draft.fill('{not-json');
@@ -261,6 +272,7 @@ test("a full saved history retains every record and keeps the new result exporta
   await save.click();
   await expect(page.getByText(/记录已满/)).toBeVisible();
   expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe(before);
+  await page.getByText("更多下载选项", {exact:true}).click();
   await expect(page.getByRole("button",{name:"导出结果 JSON",exact:true})).toBeEnabled();
 });
 
@@ -291,13 +303,13 @@ test("pagination preserves absolute edits, hidden invalid rows and cross-page ex
   await expect(page.locator("#result-page")).toHaveValue("0");
   const search = page.locator("#task-search");
   await search.fill("carton-0");
-  const [download] = await Promise.all([page.waitForEvent("download"),button("导出 CSV").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"),button("下载表格").click()]);
   const data = await readFile(await download.path(),"utf8");
   expect(data.trim().split("\n")).toHaveLength(100);
   expect(data).toContain("carton-099");
   expect(data).not.toContain("carton-100");
   await search.fill("no such item");
-  await expect(button("导出 CSV")).toBeDisabled();
+  await expect(button("下载表格")).toBeDisabled();
   await search.press("Escape");
   await expect(page.locator("#result-page")).toBeVisible();
 });
@@ -331,4 +343,41 @@ test("continuous entry follows the same column across pages without intercepting
   await expect(search).toHaveValue("茶");
   await search.press("Escape");
   await expect(search).toHaveValue("");
+});
+
+test("a first-time user can import the template and read shortages and surpluses", async ({ page }) => {
+  await page.goto("/#task");
+  await page.getByText("导入清单", { exact: true }).click();
+  const [file] = await Promise.all([
+    page.waitForEvent("download"), page.getByRole("button", {name: "下载示例表格"}).click(),
+  ]);
+  const buffer = await readFile(await file.path());
+  expect(buffer.toString().trim().split(/\r?\n/)[0]).toBe("物品,应有数量,实收数量");
+  await page.getByLabel("选择 CSV 文件", { exact: true }).setInputFiles({
+    name: file.suggestedFilename(), mimeType: "text/csv", buffer,
+  });
+  await page.getByRole("button", {name: "使用清单"}).click();
+  await page.getByRole("button", {name: "计算差异", exact: true}).click();
+  await expect(page.getByRole("row", {name: /笔记本/})).toContainText("少收 1");
+  await expect(page.getByRole("row", {name: /铅笔/})).toContainText("多收 2");
+  await expect(page.getByText("导出结果 JSON", {exact: true})).toBeHidden();
+  await page.getByRole("searchbox", {name: "搜索核对结果"}).fill("铅笔");
+  await expect(page.locator(".export-scope")).toContainText("只下载筛选出的 1 项");
+});
+
+test("start with an empty list and recover the example without overwriting edits", async ({ page }) => {
+  await page.goto("/#task");
+  await page.getByRole("button", {name: "清空示例"}).click();
+  const first = page.getByLabel("物品名称 1", {exact: true});
+  await expect(first).toBeFocused();
+  await expect(first).toHaveValue("");
+  await expect(page.locator(".quantity-editor fieldset")).toHaveCount(1);
+  await page.getByRole("button", {name: "计算差异", exact: true}).click();
+  await expect(page.locator(".row-problem")).toContainText("请填写物品名称");
+  await first.fill("我的清单");
+  await expect(page.getByRole("button", {name: "清空示例"})).toHaveCount(0);
+  page.once("dialog", d => d.accept());
+  await page.getByRole("button", {name: "填入示例"}).click();
+  await expect(first).toHaveValue("笔记本");
+  await expect(page.locator(".quantity-editor fieldset")).toHaveCount(2);
 });
