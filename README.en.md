@@ -6,7 +6,9 @@
 
 [![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
-Record commands and inputs, replay tasks, and compare results. Beta.
+Turn a real local workflow into a reviewable Agent Skill you can replay and verify before you share it.
+
+**Beta** · [Release notes](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)
 
 ## Downloads · v0.5.2
 
