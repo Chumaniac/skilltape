@@ -40,3 +40,27 @@ test('catalog failures retain manual ID opening and invalid responses are refuse
  await page.getByRole('button',{name:"打开技能包",exact:true}).click()
  await expect(page).toHaveURL(/#compile\?skill=known-id$/)
 })
+
+test('a busy inspection retries once, while changing searches cancels the pending retry', async ({ page }) => {
+  const reads: string[] = []
+  await page.route('**/api/v1/skills?**', route => {
+    const query = new URL(route.request().url()).searchParams.get('q') || ''
+    reads.push(query)
+    if (reads.length === 1 || query === 'old' || query === 'busy') {
+      return route.fulfill({ status: 503, headers: { 'Retry-After': '1' }, json: { error: { code: 'inspection_busy' } } })
+    }
+    return route.fulfill({ json: { schema: 'skilltape.dev/console/v1', items: [query || 'ready'], offset: 0, limit: 50, total: 1, next_offset: null } })
+  })
+  await page.goto('/#compile')
+  await page.getByText('浏览已保存技能包', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'ready', exact: true })).toBeVisible()
+  const search = page.getByRole('searchbox', { name: '搜索已保存技能包' })
+  const busy = page.waitForResponse(response => response.url().includes('q=old') && response.status() === 503)
+  await search.fill('old')
+  await busy
+  await search.fill('latest')
+  await expect(page.getByRole('button', { name: 'latest', exact: true })).toBeVisible()
+  await search.fill('busy')
+  await expect(page.getByRole('button', { name: '重新读取技能包列表' })).toBeVisible()
+  expect(reads).toEqual(['', '', 'old', 'latest', 'busy', 'busy'])
+})

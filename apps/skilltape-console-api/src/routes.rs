@@ -226,12 +226,21 @@ fn inspection_permit(state: &AppState) -> Result<tokio::sync::OwnedSemaphorePerm
         })
 }
 
+// Directory enumeration and stored JSON reads are synchronous. Admit them before
+// spawning so a burst of requests cannot fill Tokio's blocking work queue.
+async fn inspect_json<T: Send + 'static>(
+    state: AppState,
+    read: impl FnOnce(&ConsoleReadModel) -> Result<T, ReadModelError> + Send + 'static,
+) -> Result<Json<T>, ApiError> {
+    let permit = inspection_permit(&state)?;
+    let (value, _permit) = inspect(permit, move || read(&state.model)).await?;
+    Ok(Json(value))
+}
+
 async fn batch_review(
     State(state): State<AppState>,
 ) -> Result<Json<skilltape_core::batch::BatchReview>, ApiError> {
-    let permit = inspection_permit(&state)?;
-    let (report, _permit) = inspect(permit, move || state.model.batch_review()).await?;
-    Ok(Json(report))
+    inspect_json(state, move |model| model.batch_review()).await
 }
 
 async fn inspect<T, F>(
@@ -290,7 +299,7 @@ async fn delivery_review(
 async fn list_workspaces(
     State(state): State<AppState>,
 ) -> Result<Json<Collection<crate::read_model::WorkspaceSummary>>, ApiError> {
-    Ok(Json(state.model.workspaces()?))
+    inspect_json(state, move |model| model.workspaces()).await
 }
 
 async fn list_tapes(
@@ -299,7 +308,10 @@ async fn list_tapes(
     Query(query): Query<PageQuery>,
 ) -> Result<Json<Collection<crate::read_model::TapeSummary>>, ApiError> {
     let (offset, limit) = page(&query)?;
-    Ok(Json(state.model.tapes(&workspace_id, offset, limit)?))
+    inspect_json(state, move |model| {
+        model.tapes(&workspace_id, offset, limit)
+    })
+    .await
 }
 
 async fn tape_events(
@@ -308,21 +320,17 @@ async fn tape_events(
     Query(query): Query<PageQuery>,
 ) -> Result<Json<TapeEvents>, ApiError> {
     let (offset, limit) = page(&query)?;
-    let permit = inspection_permit(&state)?;
-    let (events, _permit) = inspect(permit, move || {
-        state.model.tape_events(&tape_id, offset, limit)
+    inspect_json(state, move |model| {
+        model.tape_events(&tape_id, offset, limit)
     })
-    .await?;
-    Ok(Json(events))
+    .await
 }
 
 async fn tape_coverage(
     State(state): State<AppState>,
     Path(tape_id): Path<String>,
 ) -> Result<Json<crate::coverage::TapeCoverage>, ApiError> {
-    let permit = inspection_permit(&state)?;
-    let (report, _permit) = inspect(permit, move || state.model.tape_coverage(&tape_id)).await?;
-    Ok(Json(report))
+    inspect_json(state, move |model| model.tape_coverage(&tape_id)).await
 }
 
 fn packages_busy() -> ApiError {
@@ -407,14 +415,14 @@ async fn skill_diff(
     State(state): State<AppState>,
     Path(skill_id): Path<String>,
 ) -> Result<Json<SkillDiff>, ApiError> {
-    Ok(Json(state.model.skill_diff(&skill_id)?))
+    inspect_json(state, move |model| model.skill_diff(&skill_id)).await
 }
 
 async fn run_document(
     State(state): State<AppState>,
     Path(run_id): Path<String>,
 ) -> Result<Json<StoredDocument>, ApiError> {
-    Ok(Json(state.model.run(&run_id)?))
+    inspect_json(state, move |model| model.run(&run_id)).await
 }
 
 fn receipt_inspection_busy() -> ApiError {
@@ -474,18 +482,13 @@ async fn list_verify_attempts(
     Query(query): Query<PageQuery>,
 ) -> Result<Json<Collection<crate::read_model::VerifyAttemptView>>, ApiError> {
     let (offset, limit) = page(&query)?;
-    let permit = inspection_permit(&state)?;
-    let (result, _permit) =
-        inspect(permit, move || state.model.verify_attempts(offset, limit)).await?;
-    Ok(Json(result))
+    inspect_json(state, move |model| model.verify_attempts(offset, limit)).await
 }
 async fn verify_attempt(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<crate::read_model::VerifyAttemptView>, ApiError> {
-    let permit = inspection_permit(&state)?;
-    let (result, _permit) = inspect(permit, move || state.model.verify_attempt(&id)).await?;
-    Ok(Json(result))
+    inspect_json(state, move |model| model.verify_attempt(&id)).await
 }
 
 async fn compare_receipts(
@@ -502,12 +505,10 @@ async fn compare_receipts(
             message: "Choose two different saved Receipt filenames, not paths",
         });
     }
-    let permit = inspection_permit(&state)?;
-    let (result, _permit) = inspect(permit, move || {
-        state.model.compare_receipts(&query.before, &query.after)
+    inspect_json(state, move |model| {
+        model.compare_receipts(&query.before, &query.after)
     })
-    .await?;
-    Ok(Json(result))
+    .await
 }
 
 async fn list_skills(
@@ -522,26 +523,21 @@ async fn list_skills(
             message: "Skill search must be at most 80 characters",
         });
     }
-    let permit = inspection_permit(&state)?;
-    let (result, _permit) =
-        inspect(permit, move || state.model.skills(&search, offset, limit)).await?;
-    Ok(Json(result))
+    inspect_json(state, move |model| model.skills(&search, offset, limit)).await
 }
 
 async fn receipt_document(
     State(state): State<AppState>,
     Path(receipt_id): Path<String>,
 ) -> Result<Json<StoredDocument>, ApiError> {
-    Ok(Json(state.model.receipt(&receipt_id)?))
+    inspect_json(state, move |model| model.receipt(&receipt_id)).await
 }
 
 async fn receipt_context(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let permit = inspection_permit(&state)?;
-    let (review, _permit) = inspect(permit, move || state.model.receipt_context(&id)).await?;
-    Ok(Json(review))
+    inspect_json(state, move |model| model.receipt_context(&id)).await
 }
 
 async fn run_events(
@@ -707,7 +703,7 @@ mod inspection_tests {
     use super::*;
 
     #[tokio::test]
-    async fn event_reads_respect_the_same_inspection_limit() {
+    async fn filesystem_reads_respect_the_same_inspection_limit() {
         let root = tempfile::TempDir::new().unwrap();
         let state = AppState {
             model: ConsoleReadModel::new(root.path()).unwrap(),
@@ -723,19 +719,35 @@ mod inspection_tests {
         };
         let _first = inspection_permit(&state).unwrap();
         let _second = inspection_permit(&state).unwrap();
-        let result = tape_events(
-            State(state),
-            Path("missing".into()),
-            Query(PageQuery::default()),
-        )
-        .await;
-        assert!(matches!(
-            result,
-            Err(ApiError::Unavailable {
-                code: "inspection_busy",
-                ..
-            })
-        ));
+        fn busy<T>(result: Result<T, ApiError>) {
+            assert!(matches!(
+                result,
+                Err(ApiError::Unavailable {
+                    code: "inspection_busy",
+                    ..
+                })
+            ));
+        }
+        busy(list_workspaces(State(state.clone())).await);
+        busy(
+            list_tapes(
+                State(state.clone()),
+                Path("default".into()),
+                Query(PageQuery::default()),
+            )
+            .await,
+        );
+        busy(skill_diff(State(state.clone()), Path("missing".into())).await);
+        busy(run_document(State(state.clone()), Path("missing".into())).await);
+        busy(receipt_document(State(state.clone()), Path("missing".into())).await);
+        busy(
+            tape_events(
+                State(state),
+                Path("missing".into()),
+                Query(PageQuery::default()),
+            )
+            .await,
+        );
     }
 
     #[tokio::test]

@@ -31,6 +31,22 @@ export class ApiError extends Error {
   }
 }
 
+// Honor the local API's one-second backoff without starting another deadline.
+function waitForCapacity(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted()
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', cancel)
+      resolve()
+    }, 1000)
+    function cancel() {
+      window.clearTimeout(timer)
+      reject(signal.reason)
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+  })
+}
+
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const request = new AbortController()
   const cancel = () => request.abort()
@@ -41,11 +57,16 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   let response: Response
   let payload: unknown
   try {
-    response = await fetch(API_BASE + path, { headers: { Accept: 'application/json' }, signal: requestSignal })
-    payload = await response.json().catch(error => {
-      if (requestSignal.aborted) throw error
-      return null
-    })
+    for (let attempt = 0; ; attempt++) {
+      response = await fetch(API_BASE + path, { headers: { Accept: 'application/json' }, signal: requestSignal })
+      payload = await response.json().catch(error => {
+        if (requestSignal.aborted) throw error
+        return null
+      })
+      if (attempt !== 0 || response.status !== 503 || response.headers.get('Retry-After') !== '1' ||
+          (payload as { error?: { code?: string } } | null)?.error?.code !== 'inspection_busy') break
+      await waitForCapacity(requestSignal)
+    }
   } catch (error) {
     if (signal?.aborted) throw error
     if (requestSignal.aborted) throw new ApiError("读取超时，请检查本机服务后重试。", 408, 'request_timeout')
@@ -418,7 +439,7 @@ function requestFailure(rawCode: unknown, status: number): string {
     unsafe_id: '记录 ID 不安全，请使用目录或文件名，不要填写路径。',
     package_discovery_capacity: '已保存目录超过1,000个，请直接输入已知 ID。',
     attempt_discovery_capacity: '尝试记录超过读取上限，请保留原件并按工作区分别查看。',
-    inspection_busy: '检查或回放名额暂满，请稍后重试。',
+    inspection_busy: '正在读取其他记录，请稍后重试。',
     invalid_document: '已保存记录无效或版本不受支持，请核对原始文件。',
     unsafe_path: '该路径不在工作区允许范围内，请选择工作区中的已保存记录。',
     unsupported_delivery_platform: '当前系统无法完成文件完整性检查。',
