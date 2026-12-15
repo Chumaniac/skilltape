@@ -54,7 +54,6 @@ final class DesktopApplication: NSObject, NSApplicationDelegate, NSWindowDelegat
     snapshotOutput = value("--snapshot")
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
-    NSApp.appearance = NSAppearance(named: .aqua)
     signal(SIGTERM, SIG_IGN)
     terminationSignal = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
     terminationSignal?.setEventHandler { NSApp.terminate(nil) }

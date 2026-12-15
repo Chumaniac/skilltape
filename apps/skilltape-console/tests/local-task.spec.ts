@@ -301,3 +301,34 @@ test("pagination preserves absolute edits, hidden invalid rows and cross-page ex
   await search.press("Escape");
   await expect(page.locator("#result-page")).toBeVisible();
 });
+
+test("continuous entry follows the same column across pages without intercepting IME or Tab", async ({page}) => {
+  await page.goto("/#task");
+  await page.getByText("导入清单", {exact:true}).click();
+  const rows = Array.from({length:26}, (_,i)=> "box-" + String(i+1).padStart(2,"0") + ",3,2");
+  await page.getByLabel("选择 CSV 文件", {exact:true}).setInputFiles({
+    name:"items.csv", mimeType:"text/csv", buffer:Buffer.from(["物品,应有数量,实收数量",...rows].join("\n")),
+  });
+  await page.getByRole("button", {name:"使用清单"}).click();
+  const cell = (idx:number) => page.getByLabel("物品名称 "+idx,{exact:true});
+  await cell(25).fill("茶叶");
+  await cell(25).dispatchEvent("keydown", {key:"Enter",isComposing:true,bubbles:true});
+  await expect(cell(25)).toBeFocused();
+  await cell(25).press("Enter");
+  await expect(cell(26)).toBeFocused({timeout:2500});
+  await cell(26).press("Shift+Enter");
+  await expect(cell(25)).toBeFocused();
+  await expect(cell(25)).toHaveValue("茶叶");
+  await cell(25).press("Tab");
+  await expect(page.getByLabel("应有数量 25",{exact:true})).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("应有数量 26",{exact:true})).toBeFocused();
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("26 种物品",{exact:true})).toBeVisible();
+  const search=page.locator("#task-search");
+  await search.fill("茶");
+  await search.dispatchEvent("keydown",{key:"Escape",isComposing:true,bubbles:true});
+  await expect(search).toHaveValue("茶");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+});

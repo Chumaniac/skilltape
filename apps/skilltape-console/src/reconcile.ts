@@ -9,9 +9,12 @@ export interface Request {
 // The largest quantity one row may hold.
 export const rowLimit = 1_000_000_000;
 const utf8 = new TextEncoder();
+// A UTF-16 code unit needs at most three UTF-8 bytes, so 42 always fit.
 export const validItem = (item: unknown): item is string =>
   typeof item === "string" && !!item.trim() &&
-  utf8.encode(item).length <= 128 && !/[\u0000-\u001f\u007f]/.test(item);
+  (item.length <= 42 || (item.length <= 128 && utf8.encode(item).length <= 128)) && !/[\u0000-\u001f\u007f]/.test(item);
+export const validQuantity = (value: number) =>
+  Number.isSafeInteger(value) && value >= 0 && value <= rowLimit;
 export function reconcile(value: unknown) {
   if (!value || typeof value !== "object")
     throw Error("请使用包含 expected 和 received 列表的对象。");
@@ -33,9 +36,7 @@ export function reconcile(value: unknown) {
       if (
         !row ||
         !validItem(row.item) ||
-        !Number.isSafeInteger(row.quantity) ||
-        row.quantity < 0 ||
-        row.quantity > rowLimit
+        !validQuantity(row.quantity)
       )
         throw Error(
           "每行须包含物品名称（1–128字节）及0至1,000,000,000之间的整数数量。",
@@ -64,7 +65,7 @@ export function editorRows(request: Request) {
   const { rows } = reconcile(request);
   let overflow: Map<string, { expected: number[]; received: number[] }> | undefined;
   return rows.flatMap(({ item, expected, received }) => {
-    if (expected <= rowLimit && received <= rowLimit) return [{ item, expected, received }];
+    if (expected <= rowLimit && received <= rowLimit) return { item, expected, received };
     if (!overflow) {
       overflow = new Map();
       for (const row of rows) {

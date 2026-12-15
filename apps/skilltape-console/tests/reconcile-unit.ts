@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { editorRows, reconcile, example, rowLimit } from "../src/reconcile.ts";
+import { editorRows, reconcile, example, rowLimit, validItem } from "../src/reconcile.ts";
+assert.ok(validItem("米".repeat(42) + "ab"));
+assert.ok(!validItem("米".repeat(43)));
+assert.ok(validItem("📦".repeat(32)));
+assert.ok(!validItem("📦".repeat(32) + "a"));
 const result = reconcile(example);
 assert.equal(result.balanced, false);
 assert.equal(result.rows[0]?.difference, -1);
