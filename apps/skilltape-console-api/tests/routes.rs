@@ -1161,3 +1161,30 @@ async fn replay_admission_is_released_when_buffered_responses_drop() {
     drop(unread);
     assert_eq!(replay().await.unwrap().status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn tape_pages_sort_by_storage_id_without_counting_regular_files() {
+    let (_temp, root) = fixture();
+    let tapes = root.join(".skilltape/tapes");
+    for id in ["tape-z", "tape-c", "tape-b"] {
+        let mut manifest = TapeStore::open(tapes.join("tape-a"))
+            .unwrap()
+            .read_manifest()
+            .unwrap();
+        manifest.id = id.to_owned();
+        manifest.event_count = 0;
+        TapeStore::create(tapes.join(id), manifest).unwrap();
+    }
+    fs::write(tapes.join("tape-d"), "not a tape").unwrap();
+    let (status, _, data) = request(
+        &root,
+        "/api/v1/workspaces/default/tapes?offset=1&limit=2",
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(data["items"][0]["id"], "tape-b");
+    assert_eq!(data["items"][1]["id"], "tape-c");
+    assert_eq!(data["total"], 4);
+    assert_eq!(data["next_offset"], 3);
+}

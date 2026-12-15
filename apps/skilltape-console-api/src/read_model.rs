@@ -282,8 +282,7 @@ impl ConsoleReadModel {
     ) -> Result<Collection<TapeSummary>, ReadModelError> {
         self.ensure_workspace(workspace_id)?;
         let directory = self.storage_child("tapes")?;
-        let mut entries = self.directory_names(&directory)?;
-        entries.sort();
+        let entries = self.directory_names(&directory)?;
         let total = entries.len();
         let items = entries
             .into_iter()
@@ -1062,16 +1061,19 @@ impl ConsoleReadModel {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
             Err(error) => return Err(ReadModelError::Io(error)),
         };
-        let mut names = BTreeSet::new();
+        let mut names = Vec::new();
         for entry in entries {
             let entry = entry.map_err(ReadModelError::Io)?;
             let file_type = entry.file_type().map_err(ReadModelError::Io)?;
             let name = entry.file_name().to_string_lossy().into_owned();
             if file_type.is_dir() && !file_type.is_symlink() && validate_id(&name).is_ok() {
-                names.insert(name);
+                names.push(name);
             }
         }
-        Ok(names.into_iter().collect())
+        // Different non-UTF-8 names can have the same display string.
+        names.sort_unstable();
+        names.dedup();
+        Ok(names)
     }
 
     fn count_directories(&self, path: &Path) -> Result<usize, ReadModelError> {
@@ -1335,15 +1337,14 @@ pub(crate) fn valid_receipt_filter(status: &str, skill_hash: &str) -> bool {
 }
 
 pub fn validate_id(id: &str) -> Result<(), ReadModelError> {
+    let mut components = Path::new(id).components();
     if id.is_empty()
         || id == "."
         || id == ".."
         || id.contains(['/', '\\', ':'])
         || id.contains('\0')
-        || !matches!(
-            Path::new(id).components().collect::<Vec<_>>().as_slice(),
-            [Component::Normal(_)]
-        )
+        || !matches!(components.next(), Some(Component::Normal(_)))
+        || components.next().is_some()
     {
         return Err(ReadModelError::UnsafeId);
     }
