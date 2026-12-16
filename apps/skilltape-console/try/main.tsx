@@ -43,15 +43,15 @@ function ThemeToggle() {
 
 createRoot(document.getElementById('root')!).render(<RenderBoundary>
   <header className="trial-nav"><img src={mark} width="32" height="32" alt="" /><strong>SkillTape</strong>
-    <a href="https://github.com/Chumaniac/skilltape">下载与安装 ↗</a><ThemeToggle /></header>
+    <a href="https://github.com/Chumaniac/skilltape/releases/latest" target="_blank" rel="noopener noreferrer">下载本机版 ↗</a><ThemeToggle /></header>
   <main id="main-content" className="trial-content">
     <LocalTaskPage emptyArt={cassette} />
     <section className="trial-guide" aria-label="SkillTape 使用说明">
-      <p><strong>在电脑上重复核对</strong>下载本机版可录制命令，重放支持 macOS 和 Linux。</p>
+      <p><strong>在电脑上重复核对</strong>苹果芯片 Mac 可下载桌面应用。Windows、macOS 和 Linux 提供命令行工具，重放仅支持 macOS 和 Linux。</p>
       <details>
         <summary>在电脑上复用清单</summary>
         <ol>
-          <li>在下方改一项实收数量，点“计算差异”。</li>
+          <li>在清单里改一项实收数量，点“计算差异”。</li>
           <li>展开“更多下载选项”，点“导出输入 JSON”，保存清单文件。</li>
           <li>按<a href="https://github.com/Chumaniac/skilltape#快速开始" target="_blank" rel="noopener noreferrer">本机运行步骤</a>重新核对这份清单。</li>
         </ol>

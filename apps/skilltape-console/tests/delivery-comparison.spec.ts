@@ -31,6 +31,13 @@ test('comparison summaries are bounded without hiding full counts', () => {
   expect(result?.counts).toEqual({ added: 100, removed: 100, changed: 0, unchanged: 0 })
   expect(result?.changes).toHaveLength(100)
   expect(result?.truncated).toBe(true)
+  const second = compareDeliveries(a, b, 1)
+  expect(second?.total).toBe(200)
+  expect(second?.truncated).toBe(false)
+  expect(second?.counts).toEqual(result?.counts)
+  expect(new Set([...result!.changes, ...second!.changes].map(row => row.path)).size).toBe(200)
+  expect(second?.changes.every(row => row.kind === 'removed')).toBe(true)
+  expect(compareDeliveries(a, { ...b, files_truncated: true }, 1)).toBeNull()
   expect(compareDeliveries(a, review('large', [...b.files, file('extra')]))).toBeNull()
 })
 

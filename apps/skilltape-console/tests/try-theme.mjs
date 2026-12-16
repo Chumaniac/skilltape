@@ -36,11 +36,11 @@ const palette = declarations(blockAfter(styles, ":root{--bg:#f3f2ee"));
 const status = ["--amber", "--red", "--green"];
 
 // Both dark blocks carry the same values: one follows the system, one follows the button.
-const system = blockAfter(tryCss, ':root:not([data-theme="light"])');
-const chosen = blockAfter(tryCss, ':root[data-theme="dark"]');
+const system = blockAfter(styles, ':root:not([data-theme="light"])');
+const chosen = blockAfter(styles, ':root[data-theme="dark"]');
 assert.equal(system.trim(), chosen.trim(), "the two dark blocks differ");
-assert.match(tryCss, /@media screen and \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)/);
-assert.match(tryCss, /@media screen\s*\{\s*:root\[data-theme="dark"\]/);
+assert.match(styles, /@media screen and \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)/);
+assert.match(styles, /@media screen\s*\{\s*:root\[data-theme="dark"\]/);
 const dark = declarations(system);
 assert.equal(dark.get("color-scheme"), "dark");
 for (const name of [...light.keys(), ...palette.keys(), ...status])
@@ -48,8 +48,8 @@ for (const name of [...light.keys(), ...palette.keys(), ...status])
 for (const name of dark.keys())
   assert.ok(name === "color-scheme" || light.has(name) || palette.has(name) || status.includes(name), name + " is not a known colour");
 
-// Outside the two dark blocks the page stylesheet names colours only through tokens.
-const outside = tryCss.replace(system, "").replace(chosen, "");
+// The browser-only stylesheet uses the shared palette for all colours.
+const outside = tryCss;
 assert.doesNotMatch(outside, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
 
 // Text on the main surfaces keeps at least 4.5:1 in the dark values.

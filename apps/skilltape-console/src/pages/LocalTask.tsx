@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { editorRows, example, reconcile, validQuantity, validItem, type Request } from "../reconcile";
+import { editorRows, example, inventoryChanges, reconcile, validQuantity, validItem, type Request } from "../reconcile";
 import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
 type FormRow = { item: string; expected: string; received: string };
 const exampleText = JSON.stringify(example, null, 2);
@@ -119,6 +119,42 @@ const PagePicker = memo(function PagePicker({id, label, page, size, total, chang
     <button type="button" disabled={busy || page === pages-1} onClick={()=>change(page+1)}>下一页</button>
   </div>;
 });
+
+function CompareInventory({history, result, currentId}: {history: Saved[]; result: Result; currentId?: string}) {
+  const [baseline, setBaseline] = useState("");
+  const [page, setPage] = useState(0);
+  const candidates = history.filter(item => item.id !== currentId);
+  const selected = candidates.find(item => item.id === baseline);
+  const changes = useMemo(() => selected ? inventoryChanges(selected.result, result) : [], [selected, result]);
+  if (!candidates.length) return null;
+  return <details className="task-more inventory-compare">
+    <summary>与历史记录对比</summary>
+    <label>选择之前的清单
+      <select value={selected?.id ?? ""} onChange={event => { setBaseline(event.target.value); setPage(0); }}>
+        <option value="">选择记录…</option>
+        {candidates.map((entry, index) => <option key={entry.id} value={entry.id}>
+          {index + 1} · {new Date(entry.at).toLocaleString('zh-CN', {hour12: false})} · {entry.result.rows.length} 种物品
+        </option>)}
+      </select>
+    </label>
+    {selected && <>
+      <p role="status">{changes.length ? '有 '+changes.length+' 种物品发生变化。左边为历史数量，右边为本次。' : '两次清单的物品和数量一致。'}</p>
+      {changes.length > 0 && <>
+        <PagePicker id="inventory-change-page" label="历史对比" page={page} size={resultSize} total={changes.length} change={setPage} />
+        <div className="task-table"><table aria-label="两次清单的数量变化">
+          <thead><tr><th>物品</th><th>应有</th><th>实收</th></tr></thead>
+          <tbody>{changes.slice(page * resultSize, (page + 1) * resultSize).map(({item, before, after}) =>
+            <tr key={item}>
+              <th scope="row">{item}{!before ? '（新增）' : !after ? '（移除）' : ''}</th>
+              <td>{before?.expected ?? '—'} → {after?.expected ?? '—'}</td>
+              <td>{before?.received ?? '—'} → {after?.received ?? '—'}</td>
+            </tr>)}</tbody>
+        </table></div>
+        <button type="button" onClick={() => download({baseline: selected.at, changes}, "inventory-changes.json")}>下载全部变化（JSON）</button>
+      </>}
+    </>}
+  </details>;
+}
 
 function firstInvalid(row:FormRow) {
   if (!validItem(row.item)) return 0;
@@ -476,16 +512,6 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
                     removable={formRows.length > 1} editRows={editRows} />
                 ))}
               </div>
-              <button
-                type="button"
-                disabled={busy || formRows.length >= 1000}
-                onClick={() => {
-                  editRows(rows => [...rows, {item:"",expected:"0",received:"0"}]);
-                  reveal(formRows.length,0);
-                }}
-              >
-                添加物品
-              </button>
             </>
           ) : null}
           {jsonMode ? (
@@ -504,9 +530,21 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
               />
             </>
           ) : null}
-          <button className="button button-primary" disabled={busy} onClick={run} aria-keyshortcuts="Control+Enter Meta+Enter" title="快捷键 Ctrl/⌘ + Enter">
-            {busy ? "正在计算…" : "计算差异"}
-          </button>
+          <div className="task-edit-actions">
+            {!jsonMode && <button
+              type="button"
+              disabled={busy || formRows.length >= 1000}
+              onClick={() => {
+                editRows(rows => [...rows, {item:"",expected:"0",received:"0"}]);
+                reveal(formRows.length,0);
+              }}
+            >
+              添加物品
+            </button>}
+            <button className="button button-primary" disabled={busy} onClick={run} aria-keyshortcuts="Control+Enter Meta+Enter" title="快捷键 Ctrl/⌘ + Enter">
+              {busy ? "正在计算…" : "计算差异"}
+            </button>
+          </div>
         </section>
         <section id="task-result-panel" className="task-panel task-result-panel">
           <h2 id="task-result-heading" tabIndex={-1}>结果</h2>
@@ -598,6 +636,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
                 </button>
               </div>
               {!nativeWorkspace() && <p className="save-scope">记录只保留到关闭标签页。需要长期保留，请下载表格。</p>}
+              <CompareInventory key={calculation?.id ?? 'current'} history={history} result={result} currentId={calculation?.id} />
               <details className="task-more">
                 <summary>更多下载选项</summary>
                 <p>下载完整结果或原始清单，用于本机工具。不受上方筛选影响。</p>

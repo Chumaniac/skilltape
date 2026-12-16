@@ -1,24 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatNumber, getDelivery } from '../api'
-import { compareDeliveries } from '../delivery-comparison'
-import type { DeliverySummary } from '../types'
+import { changePageSize, compareDeliveries } from '../delivery-comparison'
+import type { DeliveryReview, DeliverySummary } from '../types'
 import { PageError, PageLoading, StatusBadge, evidenceLabel } from '../ui'
 
 export function DeliveryComparison({ items }: { items: DeliverySummary[] }) {
   const [before, setBefore] = useState('')
   const [after, setAfter] = useState('')
   const [request, setRequest] = useState<{ before: string; after: string } | null>(null)
-  const [result, setResult] = useState<ReturnType<typeof compareDeliveries>>(null)
+  const [snapshots, setSnapshots] = useState<[DeliveryReview, DeliveryReview] | null>(null)
+  const [page, setPage] = useState(0)
+  const result = useMemo(() => snapshots && compareDeliveries(snapshots[0], snapshots[1], page), [snapshots, page])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [inspected, setInspected] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
-    setResult(null); setError(''); setInspected(false); setLoading(Boolean(request))
+    setSnapshots(null); setPage(0); setError(''); setInspected(false); setLoading(Boolean(request))
     if (request) {
       Promise.all([getDelivery(request.before, controller.signal), getDelivery(request.after, controller.signal)])
-        .then(([a, b]) => { if (!controller.signal.aborted) { setResult(compareDeliveries(a, b)); setInspected(true) } })
+        .then(([a, b]) => { if (!controller.signal.aborted) { setSnapshots([a, b]); setInspected(true) } })
         .catch(reason => {
           if (!controller.signal.aborted) {
             setError(reason instanceof Error ? reason.message : "无法比较这两个交付包。")
@@ -31,7 +33,7 @@ export function DeliveryComparison({ items }: { items: DeliverySummary[] }) {
   }, [request])
 
   const choose = (value: string, baseline: boolean) => {
-    setRequest(null); setResult(null); setInspected(false); setError('')
+    setRequest(null); setSnapshots(null); setPage(0); setInspected(false); setError('')
     if (baseline) setBefore(value); else setAfter(value)
   }
   return <article className="panel delivery-comparison" aria-live="polite">
@@ -50,6 +52,13 @@ export function DeliveryComparison({ items }: { items: DeliverySummary[] }) {
     {loading ? <PageLoading label="正在重新检查两个交付包…" /> : error ? <PageError message={error} onRetry={() => setRequest({ before, after })} /> : inspected ? result ? <>
       <StatusBadge tone="neutral">文件对比完成</StatusBadge>
       <p>{result.counts.added} 新增 · {result.counts.removed} 移除 · {result.counts.changed} 变化 · {result.counts.unchanged} 未变化</p>
+      {result.total > changePageSize && <nav className="delivery-pagination" aria-label="文件变化翻页">
+        <span>显示第 {page * changePageSize + 1}–{page * changePageSize + result.changes.length} 条，共 {result.total} 条变化</span>
+        <div>
+          <button className="button" type="button" disabled={page === 0} onClick={() => setPage(0)}>上一页</button>
+          <button className="button" type="button" disabled={!result.truncated} onClick={() => setPage(1)}>下一页</button>
+        </div>
+      </nav>}
       <div className="delivery-table-wrap" tabIndex={0} aria-label="已保存交付包的文件变化"><table className="delivery-table">
         <thead><tr><th>文件</th><th>变化</th><th>基准字节数</th><th>替换版本字节数</th><th>基准 SHA-256</th><th>替换版本 SHA-256</th></tr></thead>
         <tbody>{result.changes.map(row => <tr key={row.path}><td><code>{row.path}</code></td><td>{evidenceLabel(row.kind)}</td>
@@ -57,7 +66,6 @@ export function DeliveryComparison({ items }: { items: DeliverySummary[] }) {
           <td><code>{row.before?.sha256 ?? "缺失"}</code></td><td><code>{row.after?.sha256 ?? "缺失"}</code></td></tr>)}
           {!result.changes.length ? <tr><td colSpan={6}>未发现文件内容或大小变化。</td></tr> : null}</tbody>
       </table></div>
-      {result.truncated ? <p>计数涵盖两个交付包，仅展示前100条发生变化的记录。</p> : null}
     </> : <><StatusBadge tone="warn">暂时无法对比</StatusBadge><p>实际文件证据不完整或检查失败，请重新检查原交付包后再对比。</p></> : null}
     <details className="panel-note"><summary>对比范围</summary><p>两个交付包均须完成一致性检查，每包最多100个文件。本机快照对比不会执行内容或认证作者身份；业务要求需要单独复核。</p></details>
   </article>
