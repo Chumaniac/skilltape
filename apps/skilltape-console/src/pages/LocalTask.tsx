@@ -128,7 +128,7 @@ function firstInvalid(row:FormRow) {
   return -1;
 }
 
-export function LocalTaskPage() {
+export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
   const [editPage, setEditPage] = useState(0);
   const [resultPage, setResultPage] = useState(0);
   const [query, setQuery] = useState("");
@@ -608,13 +608,13 @@ export function LocalTaskPage() {
               </details>
             </>
           ) : <div className="task-result-empty">
-            <svg viewBox="0 0 196 92" width="196" height="92" aria-hidden="true">
+            {emptyArt ? <img src={emptyArt} width="192" height="154" alt="" /> : <svg viewBox="0 0 196 92" width="196" height="92" aria-hidden="true">
               <g transform="rotate(-9 70 42)"><rect x="24" y="14" width="78" height="64" rx="8" />
                 <path d="M38 29h49M38 40h33M38 51h41M38 62h20" /></g>
               <g transform="rotate(7 125 49)"><rect x="91" y="10" width="74" height="69" rx="8"/>
                 <path d="M104 27h47M104 40h47M104 53h47M104 66h47M132 27v39"/></g>
               <circle cx="146" cy="53" r="19" /><path d="m160 67 18 16" strokeWidth="5" strokeLinecap="round"/>
-            </svg>
+            </svg>}
             <strong>{failed ? "当前输入尚不能读取" : busy ? "正在核对" : "等待核对"}</strong>
             <p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。"
               : "计算后可按少收、多收或一致筛选物品，再下载需要的清单。"}</p>
