@@ -44,8 +44,9 @@ createRoot(document.getElementById('root')!).render(<RenderBoundary>
   <header className="trial-nav"><img src={mark} width="32" height="32" alt="" /><strong>SkillTape</strong>
     <a href="https://github.com/Chumaniac/skilltape">下载与安装 ↗</a><ThemeToggle /></header>
   <main id="main-content" className="trial-content">
+    <LocalTaskPage />
     <section className="trial-guide" aria-label="SkillTape 使用说明">
-      <p><strong>库存核对示例</strong>下载本机版可录制命令，重放支持 macOS 和 Linux。</p>
+      <p><strong>在电脑上重复核对</strong>下载本机版可录制命令，重放支持 macOS 和 Linux。</p>
       <details>
         <summary>在电脑上复用清单</summary>
         <ol>
@@ -55,6 +56,5 @@ createRoot(document.getElementById('root')!).render(<RenderBoundary>
         </ol>
       </details>
     </section>
-    <LocalTaskPage />
   </main>
 </RenderBoundary>)

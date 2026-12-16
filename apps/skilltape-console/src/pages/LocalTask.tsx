@@ -406,7 +406,13 @@ export function LocalTaskPage() {
     }}>
       <header className="page-heading task-hero">
         <div><h1>核对数量</h1>
-          <p className="task-intro">填入应有和实收数量，计算每种物品多收或少收了多少。</p></div>
+          <p className="task-intro">输入应有和实收数量，找出多收或少收的物品。</p></div>
+        {!jsonMode && <div className="sheet-size">
+          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M3 9 16 3l13 6v14l-13 6-13-6zM3 9l13 6 13-6M16 15v14M10 6l13 6v6"/>
+          </svg>
+          <span>当前清单</span><strong>{formRows.length} 行</strong>
+        </div>}
       </header>
       <nav className="task-stage-nav" aria-label="数量核对工作区">
         <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}>编辑清单</button>
@@ -514,6 +520,13 @@ export function LocalTaskPage() {
                   <strong>{result.rows.length} 种物品</strong>
                   <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
                 </div>
+                {result.rows.length > 0 && (
+                  <svg className="balance-chart" aria-hidden="true" viewBox={`0 0 ${result.rows.length} 1`} preserveAspectRatio="none">
+                    <rect width={groups.short.length} height="1" />
+                    <rect x={groups.short.length} width={groups.over.length} height="1" />
+                    <rect x={differenceCount} width={groups.equal.length} height="1" />
+                  </svg>
+                )}
                 <ul aria-label="全部物品统计">
                   {([["short","少收"],["over","多收"],["equal","一致"]] as const).map(([key,label])=>(
                     <li key={key}><button type="button" aria-pressed={scope===key}
@@ -594,7 +607,21 @@ export function LocalTaskPage() {
                 </div>
               </details>
             </>
-          ) : <div className="task-result-empty"><svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><rect x="17" y="10" width="86" height="78" rx="10"/><path d="M17 32h86M46 32v56M74 32v56M17 52h86M17 70h86"/></svg>{failed && <strong>当前输入尚不能读取</strong>}<p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。" : "点“计算差异”查看结果。例如，应有 5 本，实收 4 本，会显示“少收 1”。"}</p>{failed && <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>}</div>}
+          ) : <div className="task-result-empty">
+            <svg viewBox="0 0 196 92" width="196" height="92" aria-hidden="true">
+              <g transform="rotate(-9 70 42)"><rect x="24" y="14" width="78" height="64" rx="8" />
+                <path d="M38 29h49M38 40h33M38 51h41M38 62h20" /></g>
+              <g transform="rotate(7 125 49)"><rect x="91" y="10" width="74" height="69" rx="8"/>
+                <path d="M104 27h47M104 40h47M104 53h47M104 66h47M132 27v39"/></g>
+              <circle cx="146" cy="53" r="19" /><path d="m160 67 18 16" strokeWidth="5" strokeLinecap="round"/>
+            </svg>
+            <strong>{failed ? "当前输入尚不能读取" : busy ? "正在核对" : "等待核对"}</strong>
+            <p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。"
+              : "计算后可按少收、多收或一致筛选物品，再下载需要的清单。"}</p>
+            {failed ? <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>
+              : !busy && !jsonMode && formRows.length > 0 &&
+                <button type="button" className="button" onClick={() => reveal(0, 2)}>从第一项开始核对</button>}
+          </div>}
         </section>
       </div>
       <section id="task-history-panel" className="task-panel task-history-panel">

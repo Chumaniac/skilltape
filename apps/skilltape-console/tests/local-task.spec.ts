@@ -413,3 +413,12 @@ test("status counts filter rows and downloads together", async ({page})=>{
   await short.click();
   await expect(page.locator(".task-table tbody tr")).toHaveCount(2);
 });
+
+test("the empty result takes a phone user back to the first received count", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#task");
+  await page.getByRole("button", { name: "复核差异", exact: true }).click();
+  await page.getByRole("button", { name: "从第一项开始核对" }).click();
+  await expect(page.getByLabel("实收数量 1", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("物品名称 1", { exact: true })).toHaveValue("笔记本");
+});

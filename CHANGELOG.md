@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.5.4 — 2026-12-16
+
+- Jump from an empty comparison to the first received quantity. Show the current list size and the distribution of shortages, surpluses and matches in both the installed and browser consoles.
+
 ## 0.5.3 — 2026-12-16
 
 - Limit concurrent Console file reads before scheduling work. Retry a transient busy response once for eligible reads.
