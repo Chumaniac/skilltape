@@ -397,3 +397,19 @@ test("inventory counts cover the entire list and a discrepancy opens its receive
   await field.fill("10");
   await expect(summary).toHaveCount(0);
 });
+
+test("status counts filter rows and downloads together", async ({page})=>{
+  await page.goto("/#task");
+  await page.getByRole("button",{name:"计算差异",exact:true}).click();
+  const short=page.getByRole("button",{name:/少收 1 种/});
+  await short.click();
+  await expect(short).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".task-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".task-table tbody")).toContainText("笔记本");
+  const [file]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"下载表格"}).click()]);
+  const rows=(await readFile(await file.path(),"utf8")).trim().split(/\r?\n/);
+  expect(rows).toHaveLength(2);
+  expect(rows[1]).toContain("笔记本");
+  await short.click();
+  await expect(page.locator(".task-table tbody tr")).toHaveCount(2);
+});

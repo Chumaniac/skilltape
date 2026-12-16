@@ -136,6 +136,7 @@ export function LocalTaskPage() {
   function resetPages() {
     setEditPage(0);
     setInvalid("");
+    setScope("all");
     setResultPage(0);
     setQuery("");
   }
@@ -143,7 +144,7 @@ export function LocalTaskPage() {
     [input, setInput] = useState<string | null>(exampleText),
     [formRows, setFormRows] = useState<FormRow[]>(() => formRowsFor(example)),
     [jsonMode, setJsonMode] = useState(false),
-    [onlyDifferences, setOnlyDifferences] = useState(false),
+    [scope, setScope] = useState<"all" | "differences" | "short" | "over" | "equal">("all"),
     [calculation, setCalculation] = useState<{input:Request; result:Result; id?:string} | null>(null),
     [message, setMessage] = useState(storageError),
     [csv, setCsv] = useState<(ReturnType<typeof previewReconciliationCsv> & { name: string }) | null>(null),
@@ -245,7 +246,7 @@ export function LocalTaskPage() {
     setCalculation(null);
     setUnsaved(false);
     setMessage("");
-    setOnlyDifferences(false);
+    setScope("all");
     reveal(0, 0);
   }
   function loadExample() {
@@ -371,22 +372,27 @@ export function LocalTaskPage() {
       );
     }
   }
-  const { differences, shortCount } = useMemo(() => {
-    const differences: Result["rows"] = [];
-    let shortCount = 0;
-    for (const row of result?.rows ?? []) {
-      if (row.difference === 0) continue;
-      differences.push(row);
-      if (row.difference < 0) shortCount++;
+  // Index once per calculation. Search and CSV share the same rows, in source order.
+  const groups = useMemo(() => {
+    const all = result?.rows ?? [];
+    const differences: Result["rows"] = [], short: Result["rows"] = [];
+    const over: Result["rows"] = [], equal: Result["rows"] = [];
+    for (const row of all) {
+      if (row.difference === 0) equal.push(row);
+      else {
+        differences.push(row);
+        (row.difference < 0 ? short : over).push(row);
+      }
     }
-    return { differences, shortCount };
+    return {all, differences, short, over, equal};
   }, [result]);
-  const differenceCount = differences.length;
-  const visibleRows = useMemo(()=>{
-    const rows = onlyDifferences ? differences : result?.rows ?? [];
+  const differenceCount = groups.differences.length;
+  const onlyDifferences = scope !== "all" && scope !== "equal";
+  const visibleRows = useMemo(() => {
+    const rows = groups[scope];
     const term = query.trim().toLowerCase();
     return term ? rows.filter(row=>row.item.toLowerCase().includes(term)) : rows;
-  }, [query, onlyDifferences, differences, result]);
+  }, [query, scope, groups]);
   const alreadySaved = !!calculation?.id && history.some(row => row.id === calculation.id);
   return (
     <section className="page-section local-task-workspace" data-view={view} onKeyDown={(event) => {
@@ -509,9 +515,12 @@ export function LocalTaskPage() {
                   <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
                 </div>
                 <ul aria-label="全部物品统计">
-                  <li>少收 <b>{shortCount}</b> 种</li>
-                  <li>多收 <b>{differenceCount - shortCount}</b> 种</li>
-                  <li>一致 <b>{result.rows.length - differenceCount}</b> 种</li>
+                  {([["short","少收"],["over","多收"],["equal","一致"]] as const).map(([key,label])=>(
+                    <li key={key}><button type="button" aria-pressed={scope===key}
+                      onClick={()=>{setScope(scope===key?"all":key);setResultPage(0);}}>
+                      {label} <b>{groups[key].length}</b> 种
+                    </button></li>
+                  ))}
                 </ul>
               </div>
               <div className="task-table-toolbar">
@@ -520,10 +529,10 @@ export function LocalTaskPage() {
                   value={query} onChange={e=>{setQuery(e.target.value);setResultPage(0);}}
                   onKeyDown={e=>{if(e.key === "Escape" && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229){setQuery("");setResultPage(0);}}} />
                 <label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences}
-                  onChange={event => {setOnlyDifferences(event.target.checked);setResultPage(0);}} />仅看差异</label>
+                  onChange={event => {setScope(event.target.checked ? "differences" : "all");setResultPage(0);}} />仅看差异</label>
               </div>
               <p className="export-scope" aria-live="polite">{visibleRows.length === 0 ? "没有可下载的物品。" :
-                onlyDifferences || query.trim() ? <>只下载筛选出的 {visibleRows.length} 项，包含所有页。</> :
+                scope !== "all" || query.trim() ? <>只下载筛选出的 {visibleRows.length} 项，包含所有页。</> :
                 <>表格包含全部 {result.rows.length} 项。</>}</p>
               <PagePicker id="result-page" label="结果" page={resultPage} size={resultSize} total={visibleRows.length} change={setResultPage} />
               <div className="task-table" key={resultPage}>
@@ -558,7 +567,7 @@ export function LocalTaskPage() {
                   </tbody>
                 </table>
               </div>
-              {visibleRows.length === 0 && <p className="task-filter-empty">{query.trim() ? "没有匹配的物品，请清空搜索或调整筛选。" : "数量全部一致。取消“仅看差异”就能下载完整表格。"}</p>}
+              {visibleRows.length === 0 && <p className="task-filter-empty">{query.trim() || scope !== "differences" ? "没有匹配的物品。清空搜索，或再次点选当前分类查看全部。" : "数量全部一致。取消“仅看差异”就能下载完整表格。"}</p>}
               <div className="task-actions">
                 <button className="button button-primary" disabled={!visibleRows.length} onClick={() => {
                   const lines = visibleRows.map(({ item, expected, received, difference }) => {
