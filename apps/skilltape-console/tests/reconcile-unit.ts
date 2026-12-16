@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { editorRows, reconcile, example, rowLimit, validItem } from "../src/reconcile.ts";
+import { editorRows, inventoryChanges, reconcile, example, rowLimit, validItem } from "../src/reconcile.ts";
 assert.ok(validItem("米".repeat(42) + "ab"));
 assert.ok(!validItem("米".repeat(43)));
 assert.ok(validItem("📦".repeat(32)));
@@ -49,3 +49,16 @@ assert.deepEqual(editorRows(manyRows), manyItems.flatMap((item) => [
 console.log(
   "PASS: reconciliation, duplicate totals, literal item names and invalid inputs",
 );
+
+{
+  const row = (item:string, quantity:number) => ({item, quantity});
+  const previous = reconcile({expected:[row('A',1),row('A',2),row('B',0)],received:[row('A',3)]});
+  const current = reconcile({expected:[row('A',4),row('C',0)],received:[row('A',4)]});
+  assert.deepEqual(inventoryChanges(previous, previous), []);
+  const changes = inventoryChanges(previous, current);
+  assert.deepEqual(changes.map(change => change.item), ['A','B','C']);
+  assert.equal(changes[0].before?.expected, 3);
+  assert.equal(changes[0].after?.received, 4);
+  assert.equal(changes[1].after, null);
+  assert.equal(changes[2].before, null);
+}

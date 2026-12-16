@@ -56,8 +56,9 @@ at most100 files per bundle. Failed, malformed or truncated evidence reports
 comparison unavailable; omitted files are never treated as unchanged.
 
 Compare exact relative paths, observed sizes and SHA-256 hashes. Show added,
-removed, changed and unchanged counts, and at most100 changed rows with an
-explicit truncation notice. These are two separate local snapshots, not an
+removed, changed and unchanged counts. Each page shows up to 100 changes.
+When the paths are disjoint, the second page completes the list of up to
+200 changes from the same pair of snapshots without another file read. These are two separate local snapshots, not an
 atomic observation, execution replay, authenticated baseline or business
 approval. No file content is displayed. Changing either selection, refreshing
 the queue or leaving the page cancels requests and discards old results.

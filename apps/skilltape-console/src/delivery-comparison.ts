@@ -25,18 +25,24 @@ function completeFiles(report: DeliveryReview): boolean {
   return bytes <= 64 * 1024 * 1024 && bytes === report.checked_bytes
 }
 
-export function compareDeliveries(before: DeliveryReview, after: DeliveryReview) {
+export const changePageSize = 100
+
+export function compareDeliveries(before: DeliveryReview, after: DeliveryReview, page = 0) {
+  if (page !== 0 && page !== 1) return null
   if (!completeFiles(before) || !completeFiles(after)) return null
   const left = new Map(before.files.map(file => [file.path, file]))
   const right = new Map(after.files.map(file => [file.path, file]))
   const counts = { added: 0, removed: 0, changed: 0, unchanged: 0 }
   const changes: DeliveryChange[] = []
+  const start = page * changePageSize
+  let total = 0
   for (const path of [...new Set([...left.keys(), ...right.keys()])].sort()) {
     const a = left.get(path), b = right.get(path)
     const kind = !a ? 'added' : !b ? 'removed' : a.bytes !== b.bytes || a.sha256 !== b.sha256 ? 'changed' : 'unchanged'
     counts[kind]++
-    // Each input has at most 100 details; retain at most 100 changed rows.
-    if (kind !== 'unchanged' && changes.length < 100) changes.push({ path, kind, before: a, after: b })
+    if (kind === 'unchanged') continue
+    if (total >= start && changes.length < changePageSize) changes.push({ path, kind, before: a, after: b })
+    total++
   }
-  return { counts, changes, truncated: counts.added + counts.removed + counts.changed > changes.length }
+  return { counts, changes, total, truncated: total > start + changes.length }
 }

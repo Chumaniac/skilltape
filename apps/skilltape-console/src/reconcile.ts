@@ -97,3 +97,19 @@ export const example: Request = {
     { item: "铅笔", quantity: 10 },
   ],
 };
+
+type Reconciled = ReturnType<typeof reconcile>;
+
+// Compare reconciled totals, including rows where both quantities moved equally.
+export function inventoryChanges(previous: Reconciled, current: Reconciled) {
+  const before = new Map(previous.rows.map(row => [row.item, row]));
+  const after = new Map(current.rows.map(row => [row.item, row]));
+  const names = new Set([...before.keys(), ...after.keys()]);
+  const changes = [];
+  for (const item of [...names].sort()) {
+    const from = before.get(item), to = after.get(item);
+    if (from && to && from.expected === to.expected && from.received === to.received) continue;
+    changes.push({item, before: from ?? null, after: to ?? null});
+  }
+  return changes;
+}
