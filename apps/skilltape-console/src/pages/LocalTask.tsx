@@ -476,16 +476,6 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
                     removable={formRows.length > 1} editRows={editRows} />
                 ))}
               </div>
-              <button
-                type="button"
-                disabled={busy || formRows.length >= 1000}
-                onClick={() => {
-                  editRows(rows => [...rows, {item:"",expected:"0",received:"0"}]);
-                  reveal(formRows.length,0);
-                }}
-              >
-                添加物品
-              </button>
             </>
           ) : null}
           {jsonMode ? (
@@ -504,9 +494,21 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
               />
             </>
           ) : null}
-          <button className="button button-primary" disabled={busy} onClick={run} aria-keyshortcuts="Control+Enter Meta+Enter" title="快捷键 Ctrl/⌘ + Enter">
-            {busy ? "正在计算…" : "计算差异"}
-          </button>
+          <div className="task-edit-actions">
+            {!jsonMode && <button
+              type="button"
+              disabled={busy || formRows.length >= 1000}
+              onClick={() => {
+                editRows(rows => [...rows, {item:"",expected:"0",received:"0"}]);
+                reveal(formRows.length,0);
+              }}
+            >
+              添加物品
+            </button>}
+            <button className="button button-primary" disabled={busy} onClick={run} aria-keyshortcuts="Control+Enter Meta+Enter" title="快捷键 Ctrl/⌘ + Enter">
+              {busy ? "正在计算…" : "计算差异"}
+            </button>
+          </div>
         </section>
         <section id="task-result-panel" className="task-panel task-result-panel">
           <h2 id="task-result-heading" tabIndex={-1}>结果</h2>

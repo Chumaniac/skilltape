@@ -99,6 +99,10 @@
 .trial-content .sheet-size svg{display:none}
 .trial-content .sheet-size{grid-template-columns:auto;text-align:right}
 @media(max-width:600px){
+  .trial-nav{min-height:60px;padding-block:8px}
+  .trial-nav a{display:flex;align-items:center;min-height:44px}
+  .trial-content .task-stage-nav button{justify-content:center;text-align:center}
+  .trial-content .task-edit-actions{margin-top:8px}
   .trial-content .quantity-editor fieldset{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
   .trial-content .quantity-editor fieldset>label:first-of-type{grid-column:1/-1}
   .trial-content .quantity-editor fieldset>button{grid-column:3;grid-row:2;align-self:end;justify-self:end}
