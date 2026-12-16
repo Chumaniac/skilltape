@@ -59,10 +59,13 @@ function readRoute(): RouteState {
   }
 }
 
+const compactNavigation = window.matchMedia('(max-width: 720px)')
+
 function App() {
   const [route, setRoute] = useState<RouteState>(readRoute)
-  const [navigationOpen, setNavigationOpen] = useState(() => !window.matchMedia('(max-width: 720px)').matches)
+  const [navigationOpen, setNavigationOpen] = useState(() => !compactNavigation.matches)
   const navigation = useRef<HTMLElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
   const focusNavigation = useRef(false)
   useEffect(() => {
     if (navigationOpen && focusNavigation.current) {
@@ -75,6 +78,13 @@ function App() {
   function toggleNavigation() {
     focusNavigation.current = !navigationOpen
     setNavigationOpen(!navigationOpen)
+  }
+  function handleNavigation(event: React.MouseEvent<HTMLElement>) {
+    // A cancelled draft prompt or a modified click leaves this workspace untouched.
+    if (!compactNavigation.matches || event.defaultPrevented || event.metaKey || event.ctrlKey ||
+        event.altKey || event.shiftKey || !(event.target as Element).closest('a[href^="#"]')) return
+    setNavigationOpen(false)
+    document.getElementById('main-content')?.focus()
   }
   const skillQuery = route.skillId && isSavedEvidenceId(route.skillId) ? '?skill=' + encodeURIComponent(route.skillId) : ''
 
@@ -89,30 +99,39 @@ function App() {
       event.preventDefault()
       document.getElementById('main-content')?.focus()
     }}>跳转到内容</a><div className="app-shell" data-navigation={navigationOpen ? "open" : "collapsed"}>
-      <aside ref={navigation} className="sidebar" id="console-navigation" hidden={!navigationOpen}>
+      <aside ref={navigation} className="sidebar" id="console-navigation" hidden={!navigationOpen}
+        onClick={handleNavigation}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+          event.preventDefault()
+          setNavigationOpen(false)
+          menuButton.current?.focus()
+        }}>
         <a className="brand" href="#timeline" translate="no" onClick={protectDraftNavigation}>
           <img src={mark} width="32" height="32" alt="" />
           <span>
             <strong>SkillTape</strong>
-            <small>证据控制台</small>
+            <small>本机工作台</small>
           </span>
         </a>
         <div className="sidebar-rule" />
         <nav aria-label="控制台导航">
-          <p className="nav-label">操作</p><NavLink href="#task" active={route.page === 'task'} label="核对数量" /><p className="nav-label">检查</p>
-          <NavLink href="#batch" active={route.page === 'batch'} label="验证批次" />
-          <NavLink href="#deliveries" active={route.page === 'deliveries'} label="交付工作台" />
+          <p className="nav-label">清单</p>
+          <NavLink href="#task" active={route.page === 'task'} label="核对数量" />
+          <p className="nav-label">录制与检查</p>
           <NavLink href="#timeline" active={route.page === 'timeline'} label="采集时间线" />
           <NavLink href={'#compile' + skillQuery} active={route.page === 'compile'} label="编译复核" />
           <NavLink href={'#permissions' + skillQuery} active={route.page === 'permissions'} label="权限" />
+          <NavLink href="#batch" active={route.page === 'batch'} label="验证批次" />
           <NavLink href="#receipt" active={route.page === 'receipt'} label="查看验证凭据" />
-          <p className="nav-label" style={{ marginTop: 16 }}>导出</p>
+          <p className="nav-label">交付与导出</p>
+          <NavLink href="#deliveries" active={route.page === 'deliveries'} label="交付工作台" />
           <NavLink href={'#export' + skillQuery} active={route.page === 'export'} label="导出指南" />
         </nav>
         <div className="sidebar-bottom">
           <div className="local-card">
             <div>
-              <strong>已保存本机证据</strong>
+              <strong>本机运行记录</strong>
               <span>只读检查</span>
             </div>
           </div>
@@ -122,11 +141,11 @@ function App() {
       <div className="main-shell">
         <header className="topbar">
           <div className="topbar-context">
-            <button className="nav-toggle" type="button" aria-controls="console-navigation" aria-expanded={navigationOpen}
+            <button ref={menuButton} className="nav-toggle" type="button" aria-controls="console-navigation" aria-expanded={navigationOpen}
               aria-label={navigationOpen ? '收起导航' : '展开导航'} onClick={toggleNavigation}>
               {navigationOpen ? '收起导航' : '展开导航'}
             </button>
-            <span className="topbar-kicker">本机证据</span>
+            <span className="topbar-kicker">工作台</span>
             <span className="topbar-separator">/</span>
             <span>{pageLabel(route.page)}</span>
           </div>
@@ -136,7 +155,15 @@ function App() {
         </header>
 
         <main id="main-content" className="main-content" tabIndex={-1}>
-          {route.page !== 'task' && <details className="console-start-guide"><summary>这个工作台用来做什么？如何开始</summary><p>这里查看已经保存在本机的运行与交付证据，适合复查一次操作用了哪些输入、生成了哪些文件，以及验证记录还缺什么。</p><ol><li>尚无记录时，先按安装文档用 CLI 完成采集；不要把本地数量计算当成运行证明。</li><li>从“采集时间线”或“验证批次”打开记录，再核对编译、权限与交付。</li><li>确认结果与范围后，查看验证凭据并准备导出。查看记录不会重新执行 Skill。</li></ol><p><a href="#timeline" onClick={protectDraftNavigation}>查看已采集的记录</a> · <a href="https://github.com/Chumaniac/skilltape#快速开始">阅读本机使用方法</a></p></details>}
+          {route.page !== 'task' && <details className="console-start-guide">
+            <summary>如何录制、检查和重放任务？</summary>
+            <ol>
+              <li>先按<a href="https://github.com/Chumaniac/skilltape#快速开始" target="_blank" rel="noopener noreferrer">本机使用说明</a>，在命令行录制一次任务。</li>
+              <li>打开<a href="#timeline" onClick={protectDraftNavigation}>采集时间线</a>，查看输入和生成的文件，再检查所需权限。</li>
+              <li>在 macOS 或 Linux 上重放并核对结果。Windows 支持录制、编译、检查和导出。</li>
+            </ol>
+            <p>浏览记录不会执行命令。数量核对只计算清单里的差异。</p>
+          </details>}
 
           <RenderBoundary key={route.page}>
             <Suspense fallback={<PageLoading label="正在打开工作台…" />}>
@@ -164,6 +191,7 @@ function App() {
 }
 
 function protectDraftNavigation(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (event.currentTarget.hash === window.location.hash || (readRoute().page === 'task' && event.currentTarget.hash === '#task')) return
   const leaving = new Event('beforeunload', { cancelable: true })
   if (!window.dispatchEvent(leaving) && !window.confirm("放弃未保存的本地计算并打开其他页面？")) event.preventDefault()
