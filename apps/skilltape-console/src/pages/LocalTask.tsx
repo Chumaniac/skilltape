@@ -594,7 +594,21 @@ export function LocalTaskPage() {
                 </div>
               </details>
             </>
-          ) : <div className="task-result-empty"><svg viewBox="0 0 120 100" width="120" height="100" aria-hidden="true"><rect x="17" y="10" width="86" height="78" rx="10"/><path d="M17 32h86M46 32v56M74 32v56M17 52h86M17 70h86"/></svg>{failed && <strong>当前输入尚不能读取</strong>}<p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。" : "点“计算差异”查看结果。例如，应有 5 本，实收 4 本，会显示“少收 1”。"}</p>{failed && <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>}</div>}
+          ) : <div className="task-result-empty">
+            <svg viewBox="0 0 196 92" width="196" height="92" aria-hidden="true">
+              <g transform="rotate(-9 70 42)"><rect x="24" y="14" width="78" height="64" rx="8" />
+                <path d="M38 29h49M38 40h33M38 51h41M38 62h20" /></g>
+              <g transform="rotate(7 125 49)"><rect x="91" y="10" width="74" height="69" rx="8"/>
+                <path d="M104 27h47M104 40h47M104 53h47M104 66h47M132 27v39"/></g>
+              <circle cx="146" cy="53" r="19" /><path d="m160 67 18 16" strokeWidth="5" strokeLinecap="round"/>
+            </svg>
+            <strong>{failed ? "当前输入尚不能读取" : busy ? "正在核对" : "等待核对"}</strong>
+            <p>{failed ? "输入仍然保留。返回编辑清单，按上方提示修正后再核对。"
+              : "计算后可按少收、多收或一致筛选物品，再下载需要的清单。"}</p>
+            {failed ? <button type="button" className="button" onClick={() => openView('input')}>返回编辑清单</button>
+              : !busy && !jsonMode && formRows.length > 0 &&
+                <button type="button" className="button" onClick={() => reveal(0, 2)}>从第一项开始核对</button>}
+          </div>}
         </section>
       </div>
       <section id="task-history-panel" className="task-panel task-history-panel">
