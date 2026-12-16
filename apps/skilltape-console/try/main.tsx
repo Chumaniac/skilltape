@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LocalTaskPage } from '../src/pages/LocalTask'
 import { RenderBoundary } from '../src/RenderBoundary'
+import cassette from './cassette.webp'
 import mark from '../src/assets/skilltape.svg'
 import '../src/base.css'
 import '../src/styles.css'
@@ -44,7 +45,7 @@ createRoot(document.getElementById('root')!).render(<RenderBoundary>
   <header className="trial-nav"><img src={mark} width="32" height="32" alt="" /><strong>SkillTape</strong>
     <a href="https://github.com/Chumaniac/skilltape">下载与安装 ↗</a><ThemeToggle /></header>
   <main id="main-content" className="trial-content">
-    <LocalTaskPage />
+    <LocalTaskPage emptyArt={cassette} />
     <section className="trial-guide" aria-label="SkillTape 使用说明">
       <p><strong>在电脑上重复核对</strong>下载本机版可录制命令，重放支持 macOS 和 Linux。</p>
       <details>
