@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.3 — 2026-12-16
+
+- Limit concurrent Console file reads before scheduling work. Retry a transient busy response once for eligible reads.
+- Page large quantity lists and jump from differences to the matching input. Keep the full list in calculations and exports.
+
 - Preview quantity lists imported from CSV, correct invalid rows before replacing a draft, and include the source row numbers when exporting differences.
 
 - Shorten the quantity page: remove the first-use guide and repeated hints, and rename the export and save buttons.

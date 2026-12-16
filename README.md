@@ -8,16 +8,16 @@
 
 录制命令和输入，重放任务，对比运行结果。当前为测试版。
 
-## 下载 · v0.5.2
+## 下载 · v0.5.3
 
 | 系统 | 下载 |
 | --- | --- |
-| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-pc-windows-msvc.zip) |
-| macOS · Apple 芯片 | [桌面应用](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-app-v0.5.2-aarch64-apple-darwin.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-aarch64-apple-darwin.tar.gz) |
-| macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-apple-darwin.tar.gz) |
-| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/skilltape-v0.5.2-x86_64-unknown-linux-gnu.tar.gz) |
+| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.3/skilltape-v0.5.3-x86_64-pc-windows-msvc.zip) |
+| macOS · Apple 芯片 | [桌面应用](https://github.com/Chumaniac/skilltape/releases/download/v0.5.3/skilltape-app-v0.5.3-aarch64-apple-darwin.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.3/skilltape-v0.5.3-aarch64-apple-darwin.tar.gz) |
+| macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.3/skilltape-v0.5.3-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.3/skilltape-v0.5.3-x86_64-unknown-linux-gnu.tar.gz) |
 
-Windows 支持录制、编译、检查和导出。重放与验证需要 macOS 或 Linux。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.2/checksums.txt)
+Windows 支持录制、编译、检查和导出。重放与验证需要 macOS 或 Linux。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.3/checksums.txt)
 
 **[在线体验库存核对](https://chumaniac.github.io/skilltape/)**　修改实收数量，计算差异，下载表格。要在电脑上复用清单，展开「更多下载选项」，导出输入文件，按[快速开始](#快速开始)操作。
 
@@ -48,7 +48,7 @@ Windows 支持录制、编译、检查和导出。重放与验证需要 macOS �
 不需要账号、密钥或环境变量。
 
 1. 在[在线页面](https://chumaniac.github.io/skilltape/)填好数量，点击「计算差异」，再展开「更多下载选项」，选择「导出输入 JSON」，下载 `request.json`。
-2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.2)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
+2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.3)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
 3. 运行任务。`inputs` 和 `run` 必须是还不存在的目录。
 
 ```sh
