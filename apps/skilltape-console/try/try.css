@@ -78,7 +78,7 @@
 .trial-content .quantity-editor fieldset:focus-within{border-color:var(--ui-accent)}
 .trial-content .quantity-editor legend{color:var(--ui-accent-text);font-size:13px;font-weight:550}
 .trial-content .quantity-editor input{background:var(--panel);font-size:15px;font-variant-numeric:tabular-nums}
-.trial-content .task-result-empty{padding:32px 16px;min-height:340px;border-radius:12px;background:var(--ui-field)}
+.trial-content .task-result-empty{padding:32px 16px;min-height:340px;border-radius:12px}
 .trial-content .task-result-empty strong{font-size:18px;color:var(--text)}
 .trial-content .task-result-empty p{font-size:14px}
 .trial-content .task-result-empty button{color:var(--ui-accent-text);background:var(--panel)}

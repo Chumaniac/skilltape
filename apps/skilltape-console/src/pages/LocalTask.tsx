@@ -406,7 +406,13 @@ export function LocalTaskPage() {
     }}>
       <header className="page-heading task-hero">
         <div><h1>核对数量</h1>
-          <p className="task-intro">填入应有和实收数量，计算每种物品多收或少收了多少。</p></div>
+          <p className="task-intro">输入应有和实收数量，找出多收或少收的物品。</p></div>
+        {!jsonMode && <div className="sheet-size">
+          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M3 9 16 3l13 6v14l-13 6-13-6zM3 9l13 6 13-6M16 15v14M10 6l13 6v6"/>
+          </svg>
+          <span>当前清单</span><strong>{formRows.length} 行</strong>
+        </div>}
       </header>
       <nav className="task-stage-nav" aria-label="数量核对工作区">
         <button type="button" aria-pressed={view === 'input'} aria-controls="task-input-panel" onClick={() => openView('input')}>编辑清单</button>
@@ -514,6 +520,13 @@ export function LocalTaskPage() {
                   <strong>{result.rows.length} 种物品</strong>
                   <span>{result.balanced ? "数量一致" : `${differenceCount} 项差异`}</span>
                 </div>
+                {result.rows.length > 0 && (
+                  <svg className="balance-chart" aria-hidden="true" viewBox={`0 0 ${result.rows.length} 1`} preserveAspectRatio="none">
+                    <rect width={groups.short.length} height="1" />
+                    <rect x={groups.short.length} width={groups.over.length} height="1" />
+                    <rect x={differenceCount} width={groups.equal.length} height="1" />
+                  </svg>
+                )}
                 <ul aria-label="全部物品统计">
                   {([["short","少收"],["over","多收"],["equal","一致"]] as const).map(([key,label])=>(
                     <li key={key}><button type="button" aria-pressed={scope===key}
