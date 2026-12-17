@@ -65,9 +65,19 @@ console.log(
   assert.equal(itemCell(' =1,"a"'), "\"' =1,\"\"a\"\"\"");
 }
 
-import { compareOutput } from "../src/output.ts";
+import { alignedOutput, compareOutput } from "../src/output.ts";
 assert.deepEqual(compareOutput("甲\r\n乙", "甲\n乙"), []);
 assert.deepEqual(compareOutput("甲\n乙", "甲\n新增\n乙"), [{number:2, before:undefined, after:"新增"}]);
 assert.deepEqual(compareOutput("abc\n", "abc"), [{number:2, before:"", after:undefined}]);
 assert.deepEqual(compareOutput("a\ncopy\nx", "b\ncopy\ny").map(d=>d.number), [1,3]);
 assert.equal(compareOutput("a ", "a").length, 1);
+
+const mixed = alignedOutput("A\nB\nC\nD\nE\nF", "A\n新增\nB\nC\nD\n改动\nF");
+assert.deepEqual(mixed.lines, [
+  {number:2,before:undefined,after:"新增"},
+  {number:6,before:"E",after:"改动"},
+]);
+assert.equal(mixed.added,1);
+assert.equal(mixed.removed,0);
+assert.deepEqual(mixed.rows[5],{left:4,right:5});
+assert.equal(alignedOutput(mixed.b.join("\n"),mixed.a.join("\n")).removed,1);

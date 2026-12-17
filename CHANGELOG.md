@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.8 — 2026-12-17
+
+- Align nearby lines across mixed insertions, removals and edits while preserving the original row numbers.
+- Jump through differences with a slider and see counts for the three types of change.
+
 ## 0.5.7 — 2026-12-17
 
 - Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.

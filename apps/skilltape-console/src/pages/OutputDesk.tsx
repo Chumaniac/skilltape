@@ -75,7 +75,12 @@ export function OutputDesk() {
     setIndex(next)
     setOffset(Math.max(0, (filtered ? next : (runs[next]?.number ?? 1) - 1) - 3))
   }
-  const title = dirty ? '输出已修改' : change ? '第 ' + change.number + ' 行不同' : '两份输出相同'
+  const selected = change && rows[change.number - 1]
+  const title = dirty ? '输出已修改' : !selected ? '两份输出相同'
+    : selected.left === undefined ? '本次第 ' + (selected.right! + 1) + ' 行新增'
+    : selected.right === undefined ? '上次第 ' + (selected.left + 1) + ' 行移除'
+    : selected.left === selected.right ? '第 ' + (selected.left + 1) + ' 行不同'
+    : '上次第 ' + (selected.left + 1) + ' 行 · 本次第 ' + (selected.right + 1) + ' 行'
   return <section className="output-desk" aria-labelledby="desk-title" onKeyDown={e => {
     if (editing || dirty || !change || e.key !== 'F7' || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
@@ -139,6 +144,15 @@ export function OutputDesk() {
           <button disabled={from+12>=count} onClick={() => setOffset(from+12)}>往后</button>
         </>}
       </div>
+      {change && <div className="change-rail">
+        <div className="change-counts">
+          <span>新增 {comparison.added}</span><span>移除 {comparison.removed}</span>
+          <span>修改 {runs.length - comparison.added - comparison.removed}</span>
+        </div>
+        {runs.length > 1 && <input type="range" min={1} max={runs.length} value={index+1}
+          aria-label="定位差异" aria-valuetext={'第 ' + (index+1) + ' 处，共 ' + runs.length + ' 处'}
+          onChange={event=>go(event.currentTarget.valueAsNumber-1)} />}
+      </div>}
       <div className={'diff-table' + (inline ? ' inline' : '')}>
         <div className="diff-labels"><strong>−　上次输出</strong><strong>+　本次输出</strong></div>
         {visible.map(i => {
@@ -153,6 +167,6 @@ export function OutputDesk() {
         })}
       </div>
     </section>
-    <p className="desk-foot">{exampleMode && '示例按实收数量重新计算。'}按行号比较，忽略换行格式，保留空格与空行。</p>
+    <p className="desk-foot">{exampleMode && '示例按实收数量重新计算。'}按相邻内容对齐，保留空格与空行。大段移动请对照原文。</p>
   </section>
 }
