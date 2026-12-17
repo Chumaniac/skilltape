@@ -174,6 +174,25 @@ jobs:
           SKILLTAPE_CONSOLE_UI_DIST=apps/skilltape-console/dist \
           bash scripts/smoke_console.sh "$(mktemp -d)"
 
+      - name: Exercise extracted desktop console and search long logs
+        if: runner.os == 'Windows' || runner.os == 'Linux'
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          python -c 'import os,shutil; shutil.unpack_archive(os.environ["ARCHIVE"], "unpacked")'
+          dirs=(unpacked/skilltape-v*)
+          test "${#dirs[@]}" -eq 1
+          cmd=(node apps/skilltape-console/tests/archive-smoke.mjs "${dirs[0]}" desktop-evidence)
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${cmd[@]}"; else "${cmd[@]}"; fi
+      - name: Save native console evidence
+        if: always() && (runner.os == 'Windows' || runner.os == 'Linux')
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: desktop-${{ runner.os }}
+          path: desktop-evidence/
+          retention-days: 7
+
       - name: Build and check Apple Silicon application
         if: matrix.target == 'aarch64-apple-darwin'
         shell: bash

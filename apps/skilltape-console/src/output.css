@@ -81,3 +81,10 @@
 .desk-review .change-groups span{margin:0 auto 0 0;color:inherit;font-weight:550}
 .change-groups button{min-width:72px}
 @media(max-width:640px){.change-groups button{min-height:44px}.change-groups{padding-inline:12px}}
+
+.change-search{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0}
+.change-search input{min-width:0;flex:1 1 240px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:transparent;color:inherit;font:inherit;min-height:44px}
+.change-search input:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.change-search span{min-width:8em;font-variant-numeric:tabular-nums}
+.change-search button{min-height:44px}
+@media(max-width:620px){.change-search input{flex-basis:100%;font-size:16px}.change-search span{flex:1 1 100%}.change-search button{flex:1}}

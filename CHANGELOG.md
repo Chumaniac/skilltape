@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.10 — 2026-12-17
+
+- Search only changed log lines in either output, with literal text matching and wraparound navigation.
+- Check the extracted Windows and Linux consoles in a real browser before publishing.
+
 ## 0.5.9 — 2026-12-17
 
 - Realign long logs using ordered unique lines after large insertions and deletions.

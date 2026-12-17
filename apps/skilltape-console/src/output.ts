@@ -99,3 +99,24 @@ export function alignedOutput(previous: string, current: string) {
 export function compareOutput(previous: string, current: string) {
   return alignedOutput(previous, current).lines
 }
+
+// Search the actual changed text, never our placeholder for a missing line.
+export function searchChanges(lines: ReturnType<typeof alignedOutput>['lines'], query: string) {
+  const needle = query.toLowerCase()
+  const hits: number[] = []
+  if (needle) lines.forEach(({ before, after }, index) => {
+    if (before?.toLowerCase().includes(needle) || after?.toLowerCase().includes(needle)) hits.push(index)
+  })
+  return hits
+}
+
+export function nextHit(hits: number[], current: number, direction: -1 | 1) {
+  if (!hits.length) return undefined
+  let lo = 0, hi = hits.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (hits[mid] < current || (direction === 1 && hits[mid] === current)) lo = mid + 1
+    else hi = mid
+  }
+  return direction === 1 ? hits[lo % hits.length] : hits[(lo || hits.length) - 1]
+}
