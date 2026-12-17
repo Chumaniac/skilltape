@@ -930,3 +930,12 @@
 .delivery-comparison .delivery-table tbody tr:hover { background:var(--bg-soft) }
 .delivery-comparison .delivery-table td:nth-last-child(-n+2) code { font-size:11px; color:var(--muted); overflow-wrap:anywhere }
 @media (max-width:540px) { .file-filters button { min-height:44px; padding-inline:8px } .file-filters { gap:8px; padding-inline:8px } }
+.sidebar .page-filter{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--ui-surface);color:var(--text);font:inherit}
+.sidebar:has(.page-filter:not(:placeholder-shown)) .nav-label{display:none}
+.sidebar nav:not(:has(a))::before{content:"没有匹配的页面";display:block;padding:12px}
+.app-shell .nav-link {border-radius:10px;transition:background-color .16s,color .16s}
+.main-shell .main-content {max-width:1520px;margin-inline:auto;width:100%}
+.main-content :is(table,output,code){font-variant-numeric:tabular-nums}
+.main-content :is(textarea,input,select){border-radius:10px}
+.main-content tr:hover td{background-color:var(--ui-hover)}
+.main-shell .topbar {backdrop-filter:none}
