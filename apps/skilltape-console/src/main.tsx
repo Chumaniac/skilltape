@@ -20,7 +20,9 @@ const DeliveriesPage = lazy(() => import('./pages/Deliveries').then(module => ({
 const BatchReviewPage = lazy(() => import('./pages/BatchReview').then(module => ({ default: module.BatchReviewPage })))
 const LocalTaskPage = lazy(() => import('./pages/LocalTask').then(module => ({ default: module.LocalTaskPage })))
 
-type PageKey = 'task' | 'timeline' | 'compile' | 'permissions' | 'receipt' | 'export' | 'deliveries' | 'batch' | 'not-found'
+const OutputDesk = lazy(() => import('./pages/OutputDesk').then(module => ({ default: module.OutputDesk })))
+
+type PageKey = 'compare' | 'task' | 'timeline' | 'compile' | 'permissions' | 'receipt' | 'export' | 'deliveries' | 'batch' | 'not-found'
 
 interface RouteState {
   page: PageKey
@@ -43,7 +45,7 @@ function readRoute(): RouteState {
   const hash = window.location.hash.replace(/^#/, '') || (native ? 'task' : 'timeline')
   const [pageValue, query] = hash.split('?')
   const page: PageKey =
-    pageValue === 'task' || pageValue === 'timeline' || pageValue === 'compile' || pageValue === 'permissions' || pageValue === 'receipt' || pageValue === 'export' || pageValue === 'deliveries' || pageValue === 'batch'
+    pageValue === 'compare' || pageValue === 'task' || pageValue === 'timeline' || pageValue === 'compile' || pageValue === 'permissions' || pageValue === 'receipt' || pageValue === 'export' || pageValue === 'deliveries' || pageValue === 'batch'
       ? pageValue
       : 'not-found'
   const params = new URLSearchParams(query)
@@ -116,7 +118,8 @@ function App() {
         </a>
         <div className="sidebar-rule" />
         <nav aria-label="控制台导航">
-          <p className="nav-label">清单</p>
+          <p className="nav-label">本机工具</p>
+          <NavLink href="#compare" active={route.page === 'compare'} label="对比输出" />
           <NavLink href="#task" active={route.page === 'task'} label="核对数量" />
           <p className="nav-label">录制与检查</p>
           <NavLink href="#timeline" active={route.page === 'timeline'} label="采集时间线" />
@@ -155,7 +158,7 @@ function App() {
         </header>
 
         <main id="main-content" className="main-content" tabIndex={-1}>
-          {route.page !== 'task' && <details className="console-start-guide">
+          {route.page !== 'task' && route.page !== 'compare' && <details className="console-start-guide">
             <summary>如何录制、检查和重放任务？</summary>
             <ol>
               <li>先按<a href="https://github.com/Chumaniac/skilltape#快速开始" target="_blank" rel="noopener noreferrer">本机使用说明</a>，在命令行录制一次任务。</li>
@@ -168,6 +171,7 @@ function App() {
           <RenderBoundary key={route.page}>
             <Suspense fallback={<PageLoading label="正在打开工作台…" />}>
               {route.page === 'not-found' ? <section className="page-section"><header className="page-heading"><div><h1>页面不存在</h1><p className="page-description">此链接没有对应的控制台页面，请从导航选择功能或返回采集记录。</p></div></header><p><a className="button" href="#timeline">打开采集时间线</a></p></section> : null}
+              {route.page === 'compare' ? <OutputDesk /> : null}
               {route.page === 'task' ? <LocalTaskPage /> : null}
               {route.page === 'batch' ? <BatchReviewPage /> : null}
               {route.page === 'deliveries' ? <DeliveriesPage deliveryId={route.deliveryId} offset={route.deliveryOffset} /> : null}
@@ -214,6 +218,7 @@ function NavLink({
 }
 
 function pageLabel(page: PageKey): string {
+  if (page === 'compare') return "对比输出"
   if (page === 'task') return "核对数量"
   if (page === 'not-found') return "页面不存在"
   if (page === 'batch') return "验证批次"
