@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-## 0.5.10 — 2026-12-17
+## 0.5.11 — 2026-12-17
+
+- Verify both sides of a large paste and independent undo in the packaged console using the clipboard on hosted runners.
+- Include changed-line search from the unpublished 0.5.10 candidate.
+
+## 0.5.10 — 2026-12-17 (unpublished candidate)
 
 - Search only changed log lines in either output, with literal text matching and wraparound navigation.
 - Check the extracted Windows and Linux consoles in a real browser before publishing.

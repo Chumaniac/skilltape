@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 
 const root = resolve('unpacked/console-test')
 const evidence = resolve('desktop-evidence')
@@ -40,8 +40,35 @@ try {
   const current=lines.slice()
   current[17]='error [110]'
   current[3000]='ERROR [503]'
-  await desk.locator('textarea').first().fill(lines.join('\n'))
-  await desk.locator('textarea').last().fill(current.join('\n'))
+  // Bulk fill skips the app's paste handler and creates thousands of browser edits.
+  const hosted = process.env.GITHUB_ACTIONS === 'true'
+  if (hosted) await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:url})
+  async function paste(field, text) {
+    await field.focus()
+    await field.selectText()
+    const started=Date.now()
+    if (hosted) {
+      await page.evaluate(value=>navigator.clipboard.writeText(value), text)
+      await field.press('ControlOrMeta+v')
+    } else {
+      // Keep the developer's clipboard intact during a local check.
+      await field.evaluate((el,value)=>{
+        const data=new DataTransfer()
+        data.setData('text/plain',value)
+        el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}))
+      }, text)
+    }
+    await expect(field).toHaveValue(text,{timeout:12000})
+    console.log('Pasted',text.length,'characters in',Date.now()-started,'ms')
+  }
+  const previous=desk.locator('textarea').first(), next=desk.locator('textarea').last()
+  const original=await next.inputValue()
+  await paste(previous,lines.join('\n'))
+  await paste(next,current.join('\n'))
+  await desk.getByRole('button',{name:'撤销粘贴到「本次输出」'}).click()
+  assert.equal(await next.inputValue(),original)
+  assert.equal(await previous.inputValue(),lines.join('\n'))
+  await paste(next,current.join('\n'))
   await desk.locator('.desk-run').click()
   const search=desk.locator('.change-search input')
   await search.fill('error')
