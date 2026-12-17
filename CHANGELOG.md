@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.9 — 2026-12-17
+
+- Realign long logs using ordered unique lines after large insertions and deletions.
+- Navigate contiguous changes by block with F8 and Shift+F8 in both comparison views.
+
 ## 0.5.8 — 2026-12-17
 
 - Align nearby lines across mixed insertions, removals and edits while preserving the original row numbers.

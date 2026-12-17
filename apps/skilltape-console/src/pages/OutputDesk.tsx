@@ -38,6 +38,15 @@ export function OutputDesk() {
   const [index, setIndex] = useState(0)
   const [exampleMode, setExampleMode] = useState(true)
   const [dirty, setDirty] = useState(false)
+  // A direct large paste avoids the browser constructing thousands of editing operations.
+  // Preserve one undo per side until another edit replaces it.
+  const [pastes, setPastes] = useState<(string | undefined)[]>([])
+  function edit(side: number, value: string, undo?: string) {
+    (side ? setAfter : setBefore)(value)
+    setPastes(current => side ? [current[0], undo] : [undo, current[1]])
+    setDirty(true)
+    setExampleMode(false)
+  }
   const [quantity, setQuantity] = useState(5)
   function compare(left: string, right: string) {
     const next = alignedOutput(left, right)
@@ -51,6 +60,7 @@ export function OutputDesk() {
   function replay(n: number) {
     if (!exampleMode && !window.confirm('载入示例会替换两份输出。继续吗？')) return
     const next = runSample(n)
+    setPastes([])
     setBefore(recording)
     setAfter(next)
     setQuantity(n)
@@ -64,6 +74,18 @@ export function OutputDesk() {
     return () => window.removeEventListener('beforeunload', protect)
   }, [exampleMode])
   const change = runs[index]
+  const { groups } = comparison
+  // Find the selected block without scanning thousands of separate changes on slider input.
+  let group = 0, end = groups.length
+  while (group + 1 < end) {
+    const mid = (group + end) >>> 1
+    if (groups[mid] <= index) group = mid
+    else end = mid
+  }
+  function moveGroup(delta: number) {
+    const target = groups[group + delta]
+    if (target !== undefined) go(target)
+  }
   // Keep DOM size independent of input length, including 65,536 blank lines.
   const count = changedOnly ? runs.length : rows.length
   const from = Math.min(offset, Math.max(0, count - 12))
@@ -82,9 +104,11 @@ export function OutputDesk() {
     : selected.left === selected.right ? '第 ' + (selected.left + 1) + ' 行不同'
     : '上次第 ' + (selected.left + 1) + ' 行 · 本次第 ' + (selected.right + 1) + ' 行'
   return <section className="output-desk" aria-labelledby="desk-title" onKeyDown={e => {
-    if (editing || dirty || !change || e.key !== 'F7' || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    if (editing || dirty || !change || (e.key !== 'F7' && e.key !== 'F8') || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
-    go(index + (e.shiftKey ? -1 : 1))
+    const direction = e.shiftKey ? -1 : 1
+    if (e.key === 'F8') moveGroup(direction)
+    else go(index + direction)
   }}>
     <header>
       <div><h1 id="desk-title">对比运行结果</h1>
@@ -110,21 +134,39 @@ export function OutputDesk() {
         <textarea value={value} maxLength={limit} placeholder="在这里粘贴输出" spellCheck={false} wrap="off"
           onPaste={e=>{
             const el = e.currentTarget
-            const size = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n').length
-            if (size + value.length - (el.selectionEnd - el.selectionStart) > limit) {
+            const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')
+            if (text.length + value.length - (el.selectionEnd - el.selectionStart) > limit) {
               e.preventDefault()
               window.alert('每份最多 65,536 个字符。请分段对比，原文已保留。')
+            } else if (text.length >= 2048) {
+              e.preventDefault()
+              const cursor = el.selectionStart + text.length
+              const next = value.slice(0, el.selectionStart) + text + value.slice(el.selectionEnd)
+              if (value === next) return
+              el.value = next
+              el.setSelectionRange(cursor, cursor)
+              edit(i, next, value)
             }
           }}
-          onChange={e=>{ (i ? setAfter : setBefore)(e.target.value); setDirty(true); setExampleMode(false) }}
-          onKeyDown={e=>{ if (e.key==='Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+          onChange={e=>edit(i, e.target.value)}
+          onKeyDown={e=>{
+            const undo = pastes[i]
+            if (undo !== undefined && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey)
+              && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+              e.preventDefault()
+              edit(i, undo)
+              return
+            }
+            if (e.key==='Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
             e.preventDefault(); compare(before, after)
           } }} />
       </label>)}
     </div>
     <div className="desk-tools">
       <span role="status">{dirty ? "已编辑，点击上方「对比输出」查看变化" : "每份最多 65,536 个字符"}</span>
-      <button type="button" onClick={()=>{ if (!exampleMode && !window.confirm('用本次输出替换上次的内容？')) return; setBefore(after); compare(after, after); setExampleMode(false) }}
+      {pastes.map((value, i) => value !== undefined && <button key={i} type="button"
+        onClick={() => edit(i, value)}>撤销粘贴到「{i ? '本次' : '上次'}输出」</button>)}
+      <button type="button" onClick={()=>{ if (!exampleMode && !window.confirm('用本次输出替换上次的内容？')) return; setPastes([]); setBefore(after); compare(after, after); setExampleMode(false) }}
         disabled={before===after}>将本次作为下次的参照</button>
       <small><kbd>Ctrl / ⌘</kbd> + <kbd>Enter</kbd> 对比</small>
     </div>
@@ -144,6 +186,11 @@ export function OutputDesk() {
           <button disabled={from+12>=count} onClick={() => setOffset(from+12)}>往后</button>
         </>}
       </div>
+      {groups.length > 1 && <div className="change-groups">
+        <span aria-live="polite">第 {group+1} 段，共 {groups.length} 段</span>
+        <button type="button" title="Shift + F8" aria-keyshortcuts="Shift+F8" disabled={group===0} onClick={()=>moveGroup(-1)}>上一段</button>
+        <button type="button" title="F8" aria-keyshortcuts="F8" disabled={group+1===groups.length} onClick={()=>moveGroup(1)}>下一段</button>
+      </div>}
       {change && <div className="change-rail">
         <div className="change-counts">
           <span>新增 {comparison.added}</span><span>移除 {comparison.removed}</span>
@@ -167,6 +214,6 @@ export function OutputDesk() {
         })}
       </div>
     </section>
-    <p className="desk-foot">{exampleMode && '示例按实收数量重新计算。'}按相邻内容对齐，保留空格与空行。大段移动请对照原文。</p>
+    <p className="desk-foot">{exampleMode && '示例按实收数量重新计算。'}F8 跳到下一段改动，按住 Shift 可往回跳。保留空格与空行，重复内容请对照原文。</p>
   </section>
 }
