@@ -19,7 +19,9 @@
 
 Windows 支持录制、编译、检查和导出。重放与验证需要 macOS 或 Linux。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.4/checksums.txt)
 
-**[在线体验库存核对](https://chumaniac.github.io/skilltape/)**　修改实收数量，计算差异，下载表格。要在电脑上复用清单，展开「更多下载选项」，导出输入文件，按[快速开始](#快速开始)操作。
+**[对比两次运行的输出](https://chumaniac.github.io/skilltape/)**　直接粘贴两份文本，或切换示例里的实收数量再重放。网页按行号对比，保留空格和空行，忽略换行格式。内容只在当前页面处理。命令录制和退出状态请使用本机版。
+
+**[在线体验库存核对](https://chumaniac.github.io/skilltape/#inventory)**　修改实收数量，计算差异，下载表格。要在电脑上复用清单，展开「更多下载选项」，导出输入文件，按[快速开始](#快速开始)操作。
 
 [![SkillTape 库存示例，填写清单后查看多收和少收的物品](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
@@ -49,7 +51,7 @@ Windows 支持录制、编译、检查和导出。重放与验证需要 macOS �
 
 不需要账号、密钥或环境变量。
 
-1. 在[在线页面](https://chumaniac.github.io/skilltape/)填好数量，点击「计算差异」，再展开「更多下载选项」，选择「导出输入 JSON」，下载 `request.json`。
+1. 在[在线页面](https://chumaniac.github.io/skilltape/#inventory)填好数量，点击「计算差异」，再展开「更多下载选项」，选择「导出输入 JSON」，下载 `request.json`。
 2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.4)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
 3. 运行任务。`inputs` 和 `run` 必须是还不存在的目录。
 
