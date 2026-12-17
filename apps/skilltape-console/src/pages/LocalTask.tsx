@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { editorRows, example, inventoryChanges, reconcile, validQuantity, validItem, type Request } from "../reconcile";
+import { editorRows, example, inventoryChanges, changeCsv, itemCell, reconcile, validQuantity, validItem, type Request } from "../reconcile";
 import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
 type FormRow = { item: string; expected: string; received: string };
 const exampleText = JSON.stringify(example, null, 2);
@@ -150,7 +150,11 @@ function CompareInventory({history, result, currentId}: {history: Saved[]; resul
               <td>{before?.received ?? '—'} → {after?.received ?? '—'}</td>
             </tr>)}</tbody>
         </table></div>
-        <button type="button" onClick={() => download({baseline: selected.at, changes}, "inventory-changes.json")}>下载全部变化（JSON）</button>
+        <div className="task-actions">
+          <button className="button button-primary" type="button" onClick={() =>
+            download(new Blob(["\uFEFF", changeCsv(changes)], {type:"text/csv;charset=utf-8"}), "inventory-changes.csv")}>下载变化表格</button>
+          <button type="button" onClick={() => download({baseline: selected.at, changes}, "inventory-changes.json")}>下载全部变化（JSON）</button>
+        </div>
       </>}
     </>}
   </details>;
@@ -622,9 +626,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
               <div className="task-actions">
                 <button className="button button-primary" disabled={!visibleRows.length} onClick={() => {
                   const lines = visibleRows.map(({ item, expected, received, difference }) => {
-                    // Spreadsheet apps may evaluate names starting with a formula prefix.
-                    const literal = /^\s*[=+@-]/u.test(item) ? "'" + item : item;
-                    const cells = ['"' + literal.replaceAll('"', '""') + '"', expected, received, difference];
+                    const cells = [itemCell(item), expected, received, difference];
                     if (originalLines) cells.push('"' + (originalLines.get(item)?.join("、") ?? "") + '"');
                     return cells.join(',');
                   });
