@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.7 — 2026-12-17
+
+- Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
+- Search the console navigation without leaving the current task or losing drafts.
+
 ## 0.5.6 — 2026-12-17
 
 - Compare two text outputs in the native console and the browser using the same local comparison.
@@ -48,7 +53,12 @@
 - Include stopped-workspace recovery tools, a portable Apple Silicon application, exact build identities and installed-package checks.
 
 
-## Unreleased source - 2026-11-02
+## Unreleased
+
+## 0.5.7 — 2026-12-17
+
+- Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
+- Search the console navigation without leaving the current task or losing drafts. source - 2026-11-02
 
 - Share file, total-byte, entry and depth ceilings across Replay artifact I/O,
   Verify hashes and delivery assembly. Bound referenced-script copies and output
@@ -66,7 +76,12 @@
   recovery backups and the lock when restoration cannot finish; add Unix and
   PowerShell synthetic failure fixtures without changing release assets.
 
-## Unreleased - 2026-10-22
+## Unreleased
+
+## 0.5.7 — 2026-12-17
+
+- Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
+- Search the console navigation without leaving the current task or losing drafts. - 2026-10-22
 
 - Use Console-compatible starter storage, including the real Receipt and run-condition index; keep delivery artifacts directly discoverable.
 
@@ -76,7 +91,12 @@
 - Declare captured regular output files in compiled workflows, manifests and exact write scopes; do not grant writes to other observed paths.
 - Bound compilation to 16 MiB and 100,000 events, publish without replacement, and identify failed events without echoing payload values.
 
-## Unreleased - 2026-10-21
+## Unreleased
+
+## 0.5.7 — 2026-12-17
+
+- Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
+- Search the console navigation without leaving the current task or losing drafts. - 2026-10-21
 
 - Record optional run-condition sidecars from the existing bounded input digest,
   binding receipt bytes, package, executor/platform and configured limits.
@@ -85,7 +105,12 @@
 - Refuse existing receipt/context destinations before execution, preserving
   successful evidence and avoiding a repeat run for a known output conflict.
 
-## Unreleased source - 2026-10-21
+## Unreleased
+
+## 0.5.7 — 2026-12-17
+
+- Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
+- Search the console navigation without leaving the current task or losing drafts. source - 2026-10-21
 
 - Let keyboard users focus and horizontally scroll the Receipt step table on
   narrow screens, with an accessible name from its existing heading.
@@ -112,7 +137,12 @@
 - Keep all four native targets, checksums, archive/SBOM provenance, and the
   existing staged installers. Previous releases and assets remain unchanged.
 
-## Unreleased source - 2026-10-19
+## Unreleased
+
+## 0.5.7 — 2026-12-17
+
+- Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
+- Search the console navigation without leaving the current task or losing drafts. source - 2026-10-19
 
 - Open actual saved Receipts from the Console by filename, recover from a
   missing or unsupported document, and filter assertions needing attention.
@@ -122,7 +152,12 @@
   collection to 1,000 entries, and retain read-only local behavior. Existing
   v0.2.3 release assets are unchanged.
 
-## Unreleased source - 2026-10-18
+## Unreleased
+
+## 0.5.7 — 2026-12-17
+
+- Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
+- Search the console navigation without leaving the current task or losing drafts. source - 2026-10-18
 
 - Add repeatable `verify --expect-sha256 PATH=SHA256` requirements, using the
   existing FileHash assertion and Receipt contract. Validate unsafe paths,

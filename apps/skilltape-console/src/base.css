@@ -237,3 +237,26 @@ tbody code {
     transition-duration: 0.01ms !important;
   }
 }
+:where(button, [role=button], .button, .action) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms, border-color 160ms, color 160ms, opacity 200ms, scale 200ms;
+}
+:is(button, [role=button], .button, .action):not(:disabled, [aria-disabled=true]):active { scale: .98; }
+:is(button, [role=button], .button, .action):is(:disabled, [aria-disabled=true]) { opacity: .4; cursor: not-allowed; }
+:is(button, [role=button], .button, a, input, textarea, select, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, currentColor 40%, transparent);
+  outline-offset: 3px;
+}
+:is(button, .button, .action) > svg { pointer-events: none; flex-shrink: 0; }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes enter-content { from { opacity: .45; translate: 0 4px; } }
+  :is(.main-content > section,.desk-review,.desk-editor,.console-start-guide[open] ol):not([hidden]) { animation: enter-content 180ms ease-out; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(button, [role=button], .button, .action) { transition: none; }
+  :is(button, [role=button], .button, .action):not(:disabled, [aria-disabled=true]):active { scale: 1; }
+}
+body :is(.main-content,.output-desk,.task-page) button {border-radius:12px;font-weight:600;letter-spacing:0;min-height:40px}
+body .output-desk .desk-run{min-height:44px;border-radius:12px;background:var(--text);color:var(--ui-surface);box-shadow:0 1px 2px #0001}
+body .output-desk .desk-run:hover:not(:disabled){background:var(--text);color:var(--ui-surface);opacity:.86}

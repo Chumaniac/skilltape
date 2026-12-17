@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { example, reconcile } from '../reconcile'
-import { compareOutput } from '../output'
+import { alignedOutput } from '../output'
 import '../output.css'
 
 function runSample(received: number) {
@@ -29,14 +29,23 @@ function changedText(value?: string, other?: string) {
 export function OutputDesk() {
   const [before, setBefore] = useState(recording)
   const [after, setAfter] = useState(firstReplay)
-  const [runs, setRuns] = useState(() => compareOutput(recording, firstReplay))
+  const [comparison, setComparison] = useState(() => alignedOutput(recording, firstReplay))
+  const { lines: runs, rows, a, b } = comparison
+  const [editing, setEditing] = useState(false)
+  const [changedOnly, setChangedOnly] = useState(false)
+  const [inline, setInline] = useState(false)
+  const [offset, setOffset] = useState(0)
   const [index, setIndex] = useState(0)
   const [exampleMode, setExampleMode] = useState(true)
   const [dirty, setDirty] = useState(false)
   const [quantity, setQuantity] = useState(5)
   function compare(left: string, right: string) {
-    setRuns(compareOutput(left, right))
+    const next = alignedOutput(left, right)
+    setComparison(next)
+    setEditing(false)
+    setOffset(Math.max(0, (next.lines[0]?.number ?? 1) - 4))
     setIndex(0)
+    setChangedOnly(false)
     setDirty(false)
   }
   function replay(n: number) {
@@ -55,17 +64,31 @@ export function OutputDesk() {
     return () => window.removeEventListener('beforeunload', protect)
   }, [exampleMode])
   const change = runs[index]
+  // Keep DOM size independent of input length, including 65,536 blank lines.
+  const count = changedOnly ? runs.length : rows.length
+  const from = Math.min(offset, Math.max(0, count - 12))
+  const visible = changedOnly
+    ? runs.slice(from, from + 12).map(item => item.number - 1)
+    : rows.slice(from, from + 12).map((_, i) => from + i)
+  function go(i: number, filtered = changedOnly) {
+    const next = Math.max(0, Math.min(i, runs.length - 1))
+    setIndex(next)
+    setOffset(Math.max(0, (filtered ? next : (runs[next]?.number ?? 1) - 1) - 3))
+  }
   const title = dirty ? '输出已修改' : change ? '第 ' + change.number + ' 行不同' : '两份输出相同'
   return <section className="output-desk" aria-labelledby="desk-title" onKeyDown={e => {
-    if (dirty || !change || e.key !== 'F7' || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    if (editing || dirty || !change || e.key !== 'F7' || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
-    setIndex(i => Math.min(runs.length - 1, Math.max(0, i + (e.shiftKey ? -1 : 1))))
+    go(index + (e.shiftKey ? -1 : 1))
   }}>
     <header>
       <div><h1 id="desk-title">对比运行结果</h1>
-        <p>粘贴两份输出，逐行对照。内容只留在当前页面。</p>
+        <p>两份输出只在当前页面对比。按 F7 定位下一处。</p>
       </div>
 
+      <button type="button" className="desk-run" onClick={() => editing ? compare(before, after) : setEditing(true)}>
+        {editing ? '对比输出' : '编辑原文'}
+      </button>
     </header>
     <div className="desk-sample">
       <strong>库存示例</strong>
@@ -75,7 +98,7 @@ export function OutputDesk() {
       </select>
       <button type="button" onClick={()=>replay(quantity)}>重放示例</button>
     </div>
-    <div className="desk-editor">
+    <div className="desk-editor" hidden={!editing}>
     <div className="desk-pair">
       {([before, after] as const).map((value, i) => <label key={i}>
         <span><span className="desk-file"><i aria-hidden="true">{i ? "+" : "−"}</i><b>{i ? '本次输出' : '上次输出'}</b></span><small>{value.length.toLocaleString()} / 65,536</small></span>
@@ -95,23 +118,40 @@ export function OutputDesk() {
       </label>)}
     </div>
     <div className="desk-tools">
-      <button className="desk-run" type="button" onClick={()=>compare(before, after)}>对比输出</button>
+      <span role="status">{dirty ? "已编辑，点击上方「对比输出」查看变化" : "每份最多 65,536 个字符"}</span>
       <button type="button" onClick={()=>{ if (!exampleMode && !window.confirm('用本次输出替换上次的内容？')) return; setBefore(after); compare(after, after); setExampleMode(false) }}
         disabled={before===after}>将本次作为下次的参照</button>
       <small><kbd>Ctrl / ⌘</kbd> + <kbd>Enter</kbd> 对比</small>
     </div>
     </div>
-    <section className="desk-review" aria-label="输出差异">
+    <section hidden={editing} className="desk-review" aria-label="输出差异">
       <div><h2 aria-live="polite">{title}</h2>
         {!dirty && change && <><span>{index+1} / {runs.length}</span>
-          <button type="button" aria-keyshortcuts="Shift+F7" title="Shift + F7" disabled={index===0} onClick={()=>setIndex(index-1)}>上一处</button>
-          <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>setIndex(index+1)}>下一处</button></>}
+          <button type="button" aria-keyshortcuts="Shift+F7" title="Shift + F7" disabled={index===0} onClick={()=>go(index-1)}>上一处</button>
+          <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>go(index+1)}>下一处</button></>}
       </div>
-      {dirty ? <p>点击「对比输出」查看最新差异。</p> : change &&
-        <div className="desk-lines" aria-live="polite">
-          <p><b>上次</b><code>{changedText(change.before,change.after)}</code></p>
-          <p><b>本次</b><code>{changedText(change.after,change.before)}</code></p>
-        </div>}
+      <div className="diff-modes">
+        <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>
+        <button aria-pressed={changedOnly} disabled={!change} onClick={() => { setChangedOnly(!changedOnly); go(index, !changedOnly) }}>只看差异</button>
+        {count > 12 && <>
+          <button disabled={!from} onClick={() => setOffset(Math.max(0, from-12))}>往前</button>
+          <span>{from+1}–{Math.min(count, from+12)} / {count}</span>
+          <button disabled={from+12>=count} onClick={() => setOffset(from+12)}>往后</button>
+        </>}
+      </div>
+      <div className={'diff-table' + (inline ? ' inline' : '')}>
+        <div className="diff-labels"><strong>−　上次输出</strong><strong>+　本次输出</strong></div>
+        {visible.map(i => {
+          const row = rows[i]
+          const old = row.left === undefined ? undefined : a[row.left]
+          const current = row.right === undefined ? undefined : b[row.right]
+          const same = old === current
+          return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1}>
+            <div><small>{row.left === undefined ? '·' : row.left+1} {same ? '' : '−'}</small><code>{same ? display(old) : changedText(old,current)}</code></div>
+            <div><small>{row.right === undefined ? '·' : row.right+1} {same ? '' : '+'}</small><code>{same ? display(current) : changedText(current,old)}</code></div>
+          </div>
+        })}
+      </div>
     </section>
     <p className="desk-foot">{exampleMode && '示例按实收数量重新计算。'}按行号比较，忽略换行格式，保留空格与空行。</p>
   </section>

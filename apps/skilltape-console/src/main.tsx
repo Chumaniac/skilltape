@@ -67,6 +67,8 @@ function App() {
   const [route, setRoute] = useState<RouteState>(readRoute)
   const [navigationOpen, setNavigationOpen] = useState(() => !compactNavigation.matches)
   const navigation = useRef<HTMLElement>(null)
+  const [filter, setFilter] = useState('')
+  const query = filter.trim().toLowerCase()
   const menuButton = useRef<HTMLButtonElement>(null)
   const focusNavigation = useRef(false)
   useEffect(() => {
@@ -116,20 +118,20 @@ function App() {
             <small>本机工作台</small>
           </span>
         </a>
-        <div className="sidebar-rule" />
+        <input className="page-filter" type="search" aria-label="查找页面" placeholder="查找页面" value={filter} onChange={e=>setFilter(e.target.value)} />
         <nav aria-label="控制台导航">
           <p className="nav-label">本机工具</p>
-          <NavLink href="#compare" active={route.page === 'compare'} label="对比输出" />
-          <NavLink href="#task" active={route.page === 'task'} label="核对数量" />
+          <NavLink query={query} href="#compare" active={route.page === 'compare'} label="对比输出" />
+          <NavLink query={query} href="#task" active={route.page === 'task'} label="核对数量" />
           <p className="nav-label">录制与检查</p>
-          <NavLink href="#timeline" active={route.page === 'timeline'} label="采集时间线" />
-          <NavLink href={'#compile' + skillQuery} active={route.page === 'compile'} label="编译复核" />
-          <NavLink href={'#permissions' + skillQuery} active={route.page === 'permissions'} label="权限" />
-          <NavLink href="#batch" active={route.page === 'batch'} label="验证批次" />
-          <NavLink href="#receipt" active={route.page === 'receipt'} label="查看验证凭据" />
+          <NavLink query={query} href="#timeline" active={route.page === 'timeline'} label="采集时间线" />
+          <NavLink query={query} href={'#compile' + skillQuery} active={route.page === 'compile'} label="编译复核" />
+          <NavLink query={query} href={'#permissions' + skillQuery} active={route.page === 'permissions'} label="权限" />
+          <NavLink query={query} href="#batch" active={route.page === 'batch'} label="验证批次" />
+          <NavLink query={query} href="#receipt" active={route.page === 'receipt'} label="查看验证凭据" />
           <p className="nav-label">交付与导出</p>
-          <NavLink href="#deliveries" active={route.page === 'deliveries'} label="交付工作台" />
-          <NavLink href={'#export' + skillQuery} active={route.page === 'export'} label="导出指南" />
+          <NavLink query={query} href="#deliveries" active={route.page === 'deliveries'} label="交付工作台" />
+          <NavLink query={query} href={'#export' + skillQuery} active={route.page === 'export'} label="导出指南" />
         </nav>
         <div className="sidebar-bottom">
           <div className="local-card">
@@ -202,14 +204,17 @@ function protectDraftNavigation(event: React.MouseEvent<HTMLAnchorElement>) {
 }
 
 function NavLink({
+  query,
   href,
   active,
   label,
 }: {
+  query: string
   href: string
   active: boolean
   label: string
 }) {
+  if (query && !label.toLowerCase().includes(query)) return null
   return (
     <a className={'nav-link' + (active ? ' nav-link-active' : '')} href={href} aria-current={active ? 'page' : undefined} onClick={protectDraftNavigation}>
       <span>{label}</span>
