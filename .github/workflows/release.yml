@@ -183,7 +183,8 @@ jobs:
           python -c 'import os,shutil; shutil.unpack_archive(os.environ["ARCHIVE"], "unpacked")'
           dirs=(unpacked/skilltape-v*)
           test "${#dirs[@]}" -eq 1
-          cmd=(node apps/skilltape-console/tests/archive-smoke.mjs "${dirs[0]}" desktop-evidence)
+          mv -- "${dirs[0]}" unpacked/console-test
+          cmd=(node apps/skilltape-console/tests/archive-smoke.mjs)
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${cmd[@]}"; else "${cmd[@]}"; fi
       - name: Save native console evidence
         if: always() && (runner.os == 'Windows' || runner.os == 'Linux')

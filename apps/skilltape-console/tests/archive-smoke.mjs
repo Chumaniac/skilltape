@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 
-const root = resolve(process.argv[2])
-const evidence = resolve(process.argv[3])
+const root = resolve('unpacked/console-test')
+const evidence = resolve('desktop-evidence')
 await mkdir(evidence, {recursive:true})
 const workspace = await mkdtemp(join(tmpdir(), 'tape console '))
 const exe = process.platform === 'win32' ? 'skilltape-console-api.exe' : 'skilltape-console-api'
