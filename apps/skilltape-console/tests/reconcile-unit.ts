@@ -65,7 +65,7 @@ console.log(
   assert.equal(itemCell(' =1,"a"'), "\"' =1,\"\"a\"\"\"");
 }
 
-import { compareOutput } from "../try/output.ts";
+import { compareOutput } from "../src/output.ts";
 assert.deepEqual(compareOutput("甲\r\n乙", "甲\n乙"), []);
 assert.deepEqual(compareOutput("甲\n乙", "甲\n新增\n乙"), [{number:2, before:undefined, after:"新增"}]);
 assert.deepEqual(compareOutput("abc\n", "abc"), [{number:2, before:"", after:undefined}]);

@@ -97,52 +97,7 @@
   .trial-content .quantity-editor fieldset>label:first-of-type{grid-column:1/-1}
   .trial-content .quantity-editor fieldset>button{grid-column:3;grid-row:2;align-self:end;justify-self:end}
 }
-
-/* Compare two local runs without crossing the browser's network boundary. */
-.trial-nav {border:0;padding-bottom:8px}
-.desk-tabs,.desk-tools,.desk-sample,.desk-review>div:first-child,.output-desk>header,.desk-pair label>span {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.desk-tabs {display:inline-flex;background:var(--ui-track);border-radius:12px;padding:4px;gap:4px}
-.desk-tabs button,.output-desk button,.output-desk select {border:0;border-radius:8px;min-height:40px;color:var(--ui-heading);font-size:14px;font-weight:500;line-height:1.5;background:transparent;padding:8px 16px;cursor:pointer}
-.desk-tabs button[aria-pressed=true],.output-desk select,.desk-review button {background:var(--panel);box-shadow:0 1px 4px var(--ui-shade-4)}
-.output-desk button:hover:not(:disabled),.desk-tabs button:hover{background:var(--ui-hover)}
-.output-desk button:disabled{opacity:.5;cursor:default}
-.output-desk>header {justify-content:space-between;gap:12px;margin:12px 0 16px}
-.output-desk h1 {font-size:clamp(28px,3vw,40px);line-height:1.25;letter-spacing:-.045em;margin:0 0 12px;font-weight:600}
-.output-desk p {line-height:1.7;margin:0;color:var(--muted)}
-.output-desk>header img {width:144px;height:auto;filter:drop-shadow(0 10px 10px var(--ui-shade-4))}
-.desk-sample {border-radius:12px;gap:10px;padding:8px 12px 8px 20px;background:var(--ui-totals);margin-bottom:16px;font-size:14px}
-.desk-sample strong {margin-right:12px;font-weight:600}
-.desk-sample button {margin-left:auto;color:var(--ui-accent-text);font-weight:600}
-.desk-sample select {padding-inline:12px}
-.desk-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.desk-pair label {padding:20px 24px 12px;border-radius:16px;background:var(--panel);box-shadow:0 6px 24px var(--ui-shade-3);min-width:0}
-.desk-pair label>span {justify-content:space-between;margin-bottom:16px}
-.desk-pair label:focus-within {outline:2px solid var(--ui-accent);outline-offset:2px}
-.desk-pair textarea {width:100%;padding:0;font:15px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;border:0;color:var(--ui-ink);background:transparent;min-height:128px;height:140px;resize:vertical;outline:none}
-.desk-tools {margin:16px 0 24px}
-.desk-tools .desk-run {background:var(--ui-accent);color:var(--ui-on-accent);padding:12px 26px}
-.desk-tools .desk-run:hover:not(:disabled){background:var(--ui-accent-hover)}
-.output-desk small,.desk-review span {margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
-.desk-review {background:var(--panel);padding:20px 24px;border-radius:16px}
-.desk-review h2 {font-weight:600;font-size:19px;margin:0}
-.desk-review button {box-shadow:none;background:var(--ui-group)}
-.desk-lines,.desk-review>p {margin-top:16px}
-.desk-lines p {display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;border-radius:8px;padding:10px 16px;font-size:14px;background:var(--ui-warn-cell);color:var(--ui-warn-text)}
-.desk-lines p+p {background:var(--ui-ok-soft);color:var(--ui-accent-text);margin-top:4px}
-.desk-lines code {font:14px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:break-spaces;overflow-wrap:anywhere;max-height:220px;overflow:auto}
-.output-desk .desk-foot {font-size:13px;margin:16px 0}
-@media(max-width:720px) {
-  .output-desk>header {margin:24px 0 16px;position:relative}
-  .output-desk>header img {position:absolute;width:60px;top:-4px;right:0}
-  .output-desk h1 {font-size:clamp(21px,6vw,28px);max-width:calc(100% - 64px)}
-  .desk-sample {padding:12px;gap:8px}
-  .desk-sample span {flex-basis:100%}
-  .desk-pair {grid-template-columns:1fr;gap:12px}
-  .desk-pair label,.desk-review {padding:16px}
-  .desk-pair textarea {font-size:16px;min-height:120px;height:128px;line-height:1.7}
-  .desk-pair label>span {margin-bottom:8px}
-  .desk-tools {margin:12px 0 16px}
-  .desk-tools small {display:none}
-  .desk-review h2 {font-size:17px}
-  .output-desk button,.desk-tabs button,.output-desk select {min-height:44px;padding-inline:12px}
-}
+.desk-tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin:8px 0 24px}
+.desk-tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:12px 4px;font-size:14px;box-shadow:none}
+.desk-tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--text);color:var(--text)}
+.trial-nav a{text-decoration:none;font-size:13px;color:var(--muted)}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { OutputDesk } from './OutputDesk'
+import { OutputDesk } from '../src/pages/OutputDesk'
 import { LocalTaskPage } from '../src/pages/LocalTask'
 import { RenderBoundary } from '../src/RenderBoundary'
 import cassette from './cassette.webp'

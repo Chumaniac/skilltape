@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.6 — 2026-12-17
+
+- Compare two text outputs in the native console and the browser using the same local comparison.
+- Highlight the changed part of each line and navigate differences with F7 and Shift+F7.
+
 ## 0.5.5 — 2026-12-17
 
 - Search all verified file changes across pages and filter by change type in the local console.
