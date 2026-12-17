@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.5 — 2026-12-17
+
+- Search all verified file changes across pages and filter by change type in the local console.
+- Export reconciled inventory changes as a spreadsheet with separate previous and current quantities.
+
 ## 0.5.4 — 2026-12-16
 
 - Jump from an empty comparison to the first received quantity. Show the current list size and the distribution of shortages, surpluses and matches in both the installed and browser consoles.

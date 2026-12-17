@@ -113,3 +113,17 @@ export function inventoryChanges(previous: Reconciled, current: Reconciled) {
   }
   return changes;
 }
+
+// Quoting alone does not stop a spreadsheet from evaluating a formula.
+export function itemCell(item: string) {
+  const literal = /^\s*[=+@\-＝＋＠－]/u.test(item) ? "'" + item : item;
+  return '"' + literal.replaceAll('"', '""') + '"';
+}
+
+export function changeCsv(changes: ReturnType<typeof inventoryChanges>) {
+  const rows = changes.map(({item, before, after}) => [
+    itemCell(item), !before ? "新增" : !after ? "移除" : "修改",
+    before?.expected, after?.expected, before?.received, after?.received,
+  ].join(","));
+  return ["物品,变化,原应有,现应有,原实收,现实收", ...rows, ""].join("\r\n");
+}

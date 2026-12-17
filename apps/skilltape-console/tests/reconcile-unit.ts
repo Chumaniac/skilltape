@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { editorRows, inventoryChanges, reconcile, example, rowLimit, validItem } from "../src/reconcile.ts";
+import { editorRows, changeCsv, itemCell, inventoryChanges, reconcile, example, rowLimit, validItem } from "../src/reconcile.ts";
 assert.ok(validItem("米".repeat(42) + "ab"));
 assert.ok(!validItem("米".repeat(43)));
 assert.ok(validItem("📦".repeat(32)));
@@ -61,6 +61,8 @@ console.log(
   assert.equal(changes[0].after?.received, 4);
   assert.equal(changes[1].after, null);
   assert.equal(changes[2].before, null);
+  assert.ok(changeCsv(changes).includes('"B",移除,0,,0,\r\n"C",新增,,0,,0\r\n'));
+  assert.equal(itemCell(' =1,"a"'), "\"' =1,\"\"a\"\"\"");
 }
 
 import { compareOutput } from "../try/output.ts";

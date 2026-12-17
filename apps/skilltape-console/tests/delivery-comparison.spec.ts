@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { compareDeliveries } from '../src/delivery-comparison'
+import { compareDeliveries, deliveryIndex, deliveryPage } from '../src/delivery-comparison'
 import type { DeliveryReview, FileSummary } from '../src/types'
 
 const file = (path: string, sha256 = 'a'.repeat(64)): FileSummary => ({ path, bytes: 10, sha256 })
@@ -31,6 +31,11 @@ test('comparison summaries are bounded without hiding full counts', () => {
   expect(result?.counts).toEqual({ added: 100, removed: 100, changed: 0, unchanged: 0 })
   expect(result?.changes).toHaveLength(100)
   expect(result?.truncated).toBe(true)
+  const index = deliveryIndex(a, b)
+  const filtered = deliveryPage(index, 0, 'removed', ' BEFORE-99 ')
+  expect(filtered?.changes.map(row => row.path)).toEqual(['before-99'])
+  expect(filtered?.counts).toEqual(result?.counts)
+  expect(deliveryPage(index, 0, 'added', 'before-99')?.total).toBe(0)
   const second = compareDeliveries(a, b, 1)
   expect(second?.total).toBe(200)
   expect(second?.truncated).toBe(false)
