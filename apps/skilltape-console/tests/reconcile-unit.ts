@@ -62,3 +62,10 @@ console.log(
   assert.equal(changes[1].after, null);
   assert.equal(changes[2].before, null);
 }
+
+import { compareOutput } from "../try/output.ts";
+assert.deepEqual(compareOutput("甲\r\n乙", "甲\n乙"), []);
+assert.deepEqual(compareOutput("甲\n乙", "甲\n新增\n乙"), [{number:2, before:undefined, after:"新增"}]);
+assert.deepEqual(compareOutput("abc\n", "abc"), [{number:2, before:"", after:undefined}]);
+assert.deepEqual(compareOutput("a\ncopy\nx", "b\ncopy\ny").map(d=>d.number), [1,3]);
+assert.equal(compareOutput("a ", "a").length, 1);

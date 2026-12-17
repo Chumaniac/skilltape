@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { OutputDesk } from './OutputDesk'
 import { LocalTaskPage } from '../src/pages/LocalTask'
 import { RenderBoundary } from '../src/RenderBoundary'
 import cassette from './cassette.webp'
@@ -44,7 +45,22 @@ function ThemeToggle() {
 createRoot(document.getElementById('root')!).render(<RenderBoundary>
   <header className="trial-nav"><img src={mark} width="32" height="32" alt="" /><strong>SkillTape</strong>
     <a href="https://github.com/Chumaniac/skilltape/releases/latest" target="_blank" rel="noopener noreferrer">下载本机版 ↗</a><ThemeToggle /></header>
-  <main id="main-content" className="trial-content">
+  <Workspace />
+</RenderBoundary>)
+
+function Workspace() {
+  const [sheet, setSheet] = useState(location.hash === '#inventory')
+  function choose(next: boolean) {
+    setSheet(next)
+    history.replaceState(null, '', next ? '#inventory' : '#compare')
+  }
+  return <main id="main-content" className="trial-content">
+    <nav className="desk-tabs" aria-label="工具">
+      <button aria-pressed={!sheet} onClick={()=>choose(false)}>对比输出</button>
+      <button aria-pressed={sheet} onClick={()=>choose(true)}>核对数量</button>
+    </nav>
+    <div hidden={sheet}><OutputDesk /></div>
+    <div hidden={!sheet}>
     <LocalTaskPage emptyArt={cassette} />
     <section className="trial-guide" aria-label="SkillTape 使用说明">
       <p><strong>在电脑上重复核对</strong>苹果芯片 Mac 可下载桌面应用。Windows、macOS 和 Linux 提供命令行工具，重放仅支持 macOS 和 Linux。</p>
@@ -57,5 +73,6 @@ createRoot(document.getElementById('root')!).render(<RenderBoundary>
         </ol>
       </details>
     </section>
+    </div>
   </main>
-</RenderBoundary>)
+}
