@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -39,6 +39,7 @@ try {
   lines[0]='unchanged ERROR'
   const current=lines.slice()
   current[17]='error [110]'
+  current[400]='private nonmatching change'
   current[3000]='ERROR [503]'
   // Bulk fill skips the app's paste handler and creates thousands of browser edits.
   const hosted = process.env.GITHUB_ACTIONS === 'true'
@@ -75,11 +76,22 @@ try {
   assert.match(await desk.locator('.change-search span').innerText(),/^2 /)
   await search.press('Enter')
   await desk.locator('.diff-row[data-current=true]').getByText('ERROR [503]',{exact:true}).first().waitFor()
+  assert.match(await desk.locator('.change-search span').innerText(),/第 2 处/)
+  const downloading = page.waitForEvent('download')
+  await desk.getByRole('button',{name:'导出匹配行'}).click()
+  const file = await downloading
+  assert.equal(file.suggestedFilename(), 'skilltape-changes.json')
+  const report = JSON.parse(await readFile(await file.path(), 'utf8'))
+  assert.deepEqual(report, [
+    {before:{line:18,text:'sample 17'},after:{line:18,text:'error [110]'}},
+    {before:{line:3001,text:'sample 3000'},after:{line:3001,text:'ERROR [503]'}},
+  ])
   await page.screenshot({path:join(evidence,'log-search.png'),fullPage:true})
   await search.press('Shift+Enter')
   assert.match(await desk.locator('.diff-row[data-current=true]').innerText(),/error \[110\]/)
   await search.fill('[.*]')
   assert.ok(await desk.locator('.change-search button').first().isDisabled())
+  assert.ok(await desk.getByRole('button',{name:'导出匹配行'}).isDisabled())
   await search.press('Escape')
   assert.equal(await search.inputValue(),'')
   assert.ok(await desk.locator('.diff-row').count()<=12)

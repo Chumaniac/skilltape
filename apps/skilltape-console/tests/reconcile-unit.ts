@@ -65,7 +65,7 @@ console.log(
   assert.equal(itemCell(' =1,"a"'), "\"' =1,\"\"a\"\"\"");
 }
 
-import { alignedOutput, compareOutput, searchChanges, nextHit } from "../src/output.ts";
+import { alignedOutput, compareOutput, searchChanges, nextHit, changeReport, hitPosition } from "../src/output.ts";
 assert.deepEqual(compareOutput("甲\r\n乙", "甲\n乙"), []);
 assert.deepEqual(compareOutput("甲\n乙", "甲\n新增\n乙"), [{number:2, before:undefined, after:"新增"}]);
 assert.deepEqual(compareOutput("abc\n", "abc"), [{number:2, before:"", after:undefined}]);
@@ -115,3 +115,14 @@ assert.equal(nextHit([2,9,22],8,1),9);
 assert.equal(nextHit([2,9,22],2,-1),22);
 assert.equal(nextHit([2,9,22],22,1),2);
 assert.equal(nextHit([],8,1),undefined);
+
+assert.deepEqual(changeReport(logs, [1]), [
+  { before: { line: 4, text: "clear" }, after: { line: 4, text: "ERROR" } }
+]);
+const blankInsertion = alignedOutput("a\nb", "a\n\nb");
+assert.deepEqual(changeReport(blankInsertion), [{ before: null, after: { line: 2, text: "" } }]);
+assert.deepEqual(changeReport(blankInsertion, []), []);
+assert.deepEqual(changeReport(alignedOutput("x\na","a")), [{ before: { line: 1, text: "x" }, after: null }]);
+assert.equal(hitPosition([2,9,22],9),2);
+assert.equal(hitPosition([2,9,22],7),0);
+assert.equal(hitPosition([],0),0);

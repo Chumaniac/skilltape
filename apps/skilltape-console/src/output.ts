@@ -110,13 +110,35 @@ export function searchChanges(lines: ReturnType<typeof alignedOutput>['lines'], 
   return hits
 }
 
-export function nextHit(hits: number[], current: number, direction: -1 | 1) {
-  if (!hits.length) return undefined
+function lowerBound(hits: number[], current: number) {
   let lo = 0, hi = hits.length
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
-    if (hits[mid] < current || (direction === 1 && hits[mid] === current)) lo = mid + 1
+    if (hits[mid] < current) lo = mid + 1
     else hi = mid
   }
+  return lo
+}
+
+export function hitPosition(hits: number[], current: number) {
+  const i = lowerBound(hits, current)
+  return hits[i] === current ? i + 1 : 0
+}
+
+export function nextHit(hits: number[], current: number, direction: -1 | 1) {
+  if (!hits.length) return undefined
+  const lo = lowerBound(hits, direction === 1 ? current + 1 : current)
   return direction === 1 ? hits[lo % hits.length] : hits[(lo || hits.length) - 1]
+}
+
+// Build a report only on request. An empty list never falls back to the full log.
+export function changeReport({ lines, rows, a, b }: ReturnType<typeof alignedOutput>, hits?: number[]) {
+  function entry(index: number) {
+    const { left, right } = rows[lines[index].number - 1]
+    return {
+      before: left === undefined ? null : { line: left + 1, text: a[left] },
+      after: right === undefined ? null : { line: right + 1, text: b[right] },
+    }
+  }
+  return hits ? hits.map(entry) : lines.map((_, i) => entry(i))
 }

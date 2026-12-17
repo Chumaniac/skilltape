@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.12 — 2026-12-18
+
+- Export all changes or only search matches as JSON, with original line numbers on both sides. Missing lines and empty strings stay distinct.
+- Show your position in search results and verify the saved file on the packaged Windows and Linux consoles.
+
 ## 0.5.11 — 2026-12-17
 
 - Verify both sides of a large paste and independent undo in the packaged console using the clipboard on hosted runners.

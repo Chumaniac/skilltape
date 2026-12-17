@@ -1,3 +1,4 @@
+import { download } from '../download'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editorRows, example, inventoryChanges, changeCsv, itemCell, reconcile, validQuantity, validItem, type Request } from "../reconcile";
 import { csvByteLimit, csvHeader, previewReconciliationCsv } from "../reconcile-csv";
@@ -56,15 +57,6 @@ function read() {
 const newId = () =>
   crypto.randomUUID?.() ??
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-function download(value: unknown, name: string) {
-  const blob = value instanceof Blob ? value : new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 const QuantityRow = memo(function QuantityRow({ row, index, busy, removable, editRows }: {
   row: FormRow;
   index: number;
