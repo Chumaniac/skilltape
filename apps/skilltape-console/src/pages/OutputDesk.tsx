@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { example, reconcile } from '../reconcile'
-import { alignedOutput } from '../output'
+import { alignedOutput, searchChanges, nextHit } from '../output'
 import '../output.css'
 
 function runSample(received: number) {
@@ -36,6 +36,12 @@ export function OutputDesk() {
   const [inline, setInline] = useState(false)
   const [offset, setOffset] = useState(0)
   const [index, setIndex] = useState(0)
+  const [keyword, setKeyword] = useState('')
+  const hits = useMemo(() => searchChanges(runs, keyword), [runs, keyword])
+  function find(direction: 1 | -1) {
+    const target = nextHit(hits, index, direction)
+    if (target !== undefined) go(target)
+  }
   const [exampleMode, setExampleMode] = useState(true)
   const [dirty, setDirty] = useState(false)
   // A direct large paste avoids the browser constructing thousands of editing operations.
@@ -50,6 +56,7 @@ export function OutputDesk() {
   const [quantity, setQuantity] = useState(5)
   function compare(left: string, right: string) {
     const next = alignedOutput(left, right)
+    setKeyword('')
     setComparison(next)
     setEditing(false)
     setOffset(Math.max(0, (next.lines[0]?.number ?? 1) - 4))
@@ -177,6 +184,18 @@ export function OutputDesk() {
           <button type="button" aria-keyshortcuts="Shift+F7" title="Shift + F7" disabled={index===0} onClick={()=>go(index-1)}>上一处</button>
           <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>go(index+1)}>下一处</button></>}
       </div>
+      {change && <div className="change-search" role="search" aria-label="在差异中查找">
+        <input type="search" aria-label="查找差异" placeholder="查找错误码或文字" maxLength={256} value={keyword}
+          onChange={event => setKeyword(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing) return
+            if (event.key === 'Enter') { event.preventDefault(); find(event.shiftKey ? -1 : 1) }
+            if (event.key === 'Escape') setKeyword('')
+          }} />
+        <span role="status">{!keyword ? '只查有改动的行' : hits.length ? hits.length + ' 处匹配' : '没有匹配的改动'}</span>
+        <button type="button" disabled={!hits.length} onClick={() => find(-1)} title="Shift + Enter">上一个匹配</button>
+        <button type="button" disabled={!hits.length} onClick={() => find(1)} title="Enter">下一个匹配</button>
+      </div>}
       <div className="diff-modes">
         <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>
         <button aria-pressed={changedOnly} disabled={!change} onClick={() => { setChangedOnly(!changedOnly); go(index, !changedOnly) }}>只看差异</button>
