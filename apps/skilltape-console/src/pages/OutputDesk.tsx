@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { example, reconcile } from '../reconcile'
-import { alignedOutput, searchChanges, nextHit } from '../output'
+import { alignedOutput, searchChanges, nextHit, changeReport, hitPosition } from '../output'
+import { download } from '../download'
 import '../output.css'
 
 function runSample(received: number) {
@@ -38,6 +39,7 @@ export function OutputDesk() {
   const [index, setIndex] = useState(0)
   const [keyword, setKeyword] = useState('')
   const hits = useMemo(() => searchChanges(runs, keyword), [runs, keyword])
+  const position = hitPosition(hits, index)
   function find(direction: 1 | -1) {
     const target = nextHit(hits, index, direction)
     if (target !== undefined) go(target)
@@ -192,9 +194,14 @@ export function OutputDesk() {
             if (event.key === 'Enter') { event.preventDefault(); find(event.shiftKey ? -1 : 1) }
             if (event.key === 'Escape') setKeyword('')
           }} />
-        <span role="status">{!keyword ? '只查有改动的行' : hits.length ? hits.length + ' 处匹配' : '没有匹配的改动'}</span>
+        <span role="status">{!keyword ? '只查有改动的行' : hits.length ? hits.length + ' 处匹配' + (position ? ' · 第 ' + position + ' 处' : '') : '没有匹配的改动'}</span>
         <button type="button" disabled={!hits.length} onClick={() => find(-1)} title="Shift + Enter">上一个匹配</button>
         <button type="button" disabled={!hits.length} onClick={() => find(1)} title="Enter">下一个匹配</button>
+        <button type="button" disabled={Boolean(keyword) && !hits.length}
+          title="JSON 包含匹配行两侧的完整原文和行号，分享前请检查内容"
+          onClick={() => download(changeReport(comparison, keyword ? hits : undefined), 'skilltape-changes.json')}>
+          {keyword ? '导出匹配行' : '导出全部差异'}
+        </button>
       </div>}
       <div className="diff-modes">
         <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>
