@@ -1,5 +1,39 @@
-// Keep comparisons linear even for files made up entirely of blank lines.
-// Number corresponding lines in the shared prefix and suffix independently.
+// Patience anchors keep large insertions from shifting every subsequent line.
+// Index only the differing middle. The two inputs are capped at 65,536 characters each.
+function anchors(a: string[], b: string[], start: number, endA: number, endB: number) {
+  const matches: { left: number, right: number }[] = []
+  if (endA === start || endB === start || Math.max(endA, endB) - start <= 12) return matches
+  const unique = (lines: string[], end: number) => {
+    const positions = new Map<string, number>()
+    for (let i = start; i < end; i++) {
+      const line = lines[i]
+      positions.set(line, positions.has(line) ? -1 : i)
+    }
+    return positions
+  }
+  const left = unique(a, endA), right = unique(b, endB)
+  // Keep a longest increasing sequence of unambiguous matches in original order.
+  const tails: number[] = [], previous: number[] = []
+  for (const [line, i] of left) {
+    const j = right.get(line)
+    if (i < 0 || j === undefined || j < 0) continue
+    // Ordered traces append directly, leaving binary search for moved lines.
+    let high = tails.length
+    let low = high && matches[tails[high - 1]].right < j ? high : 0
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (matches[tails[mid]].right < j) low = mid + 1
+      else high = mid
+    }
+    previous.push(low === 0 ? -1 : tails[low - 1])
+    tails[low] = matches.length
+    matches.push({left: i, right: j})
+  }
+  const ordered = []
+  for (let i = tails.at(-1) ?? -1; i >= 0; i = previous[i]) ordered.push(matches[i])
+  return ordered.reverse()
+}
+
 export function alignedOutput(previous: string, current: string) {
   const a = previous.replace(/\r\n?/g, '\n').split('\n')
   const b = current.replace(/\r\n?/g, '\n').split('\n')
@@ -10,8 +44,7 @@ export function alignedOutput(previous: string, current: string) {
   const lines: { number: number, before: string | undefined, after: string | undefined }[] = []
   const rows: {left: number | undefined, right: number | undefined}[] = []
   for (let i = 0; i < start; i++) rows.push({ left: i, right: i })
-  // Find a nearby matching line after an insertion or deletion. Look ahead at
-  // most 12 rows on either side so large unrelated logs stay linear in size.
+  const groups: number[] = []
   let left = start, right = start
   let added = 0, removed = 0
   function append(takeLeft: boolean, takeRight: boolean) {
@@ -20,32 +53,47 @@ export function alignedOutput(previous: string, current: string) {
     rows.push({ left: takeLeft ? left++ : undefined, right: takeRight ? right++ : undefined })
     if (!takeLeft) added++
     if (!takeRight) removed++
-    if (before !== after) lines.push({ number: rows.length, before, after })
-  }
-  while (left < endA && right < endB) {
-    if (a[left] !== b[right]) {
-      let skip = 0
-      for (let n = 1; n <= 12; n++) {
-        const insert = right + n < endB && a[left] === b[right+n]
-        const remove = left + n < endA && a[left+n] === b[right]
-        if (insert || remove) {
-          // Ambiguous repeated lines: prefer a replacement.
-          if (insert !== remove) skip = insert ? n : -n
-          break
-        }
-        if (left+n < endA && right+n < endB && a[left+n] === b[right+n]) break
-      }
-      if (skip) {
-        for (let n = 0; n < Math.abs(skip); n++) append(skip < 0, skip > 0)
-        continue
-      }
+    if (before !== after) {
+      if (lines.at(-1)?.number !== rows.length - 1) groups.push(lines.length)
+      lines.push({ number: rows.length, before, after })
     }
+  }
+  // Trim repeated matching tails inside each gap before trying a bounded local search.
+  function gap(stopA: number, stopB: number) {
+    const boundary = stopA
+    while (left < stopA && right < stopB && a[left] === b[right]) append(true, true)
+    while (left < stopA && right < stopB && a[stopA-1] === b[stopB-1]) { stopA--; stopB-- }
+    while (left < stopA && right < stopB) {
+      if (a[left] !== b[right]) {
+        let skip = 0
+        for (let n = 1; n <= 12; n++) {
+          const insert = right + n < stopB && a[left] === b[right+n]
+          const remove = left + n < stopA && a[left+n] === b[right]
+          if (insert || remove) {
+            // Ambiguous repeated lines: prefer a replacement.
+            if (insert !== remove) skip = insert ? n : -n
+            break
+          }
+          if (left+n < stopA && right+n < stopB && a[left+n] === b[right+n]) break
+        }
+        if (skip) {
+          for (let n = 0; n < Math.abs(skip); n++) append(skip < 0, skip > 0)
+          continue
+        }
+      }
+      append(true, true)
+    }
+    while (left < stopA) append(true, false)
+    while (right < stopB) append(false, true)
+    while (left < boundary) append(true, true)
+  }
+  for (const anchor of anchors(a, b, start, endA, endB)) {
+    gap(anchor.left, anchor.right)
     append(true, true)
   }
-  while (left < endA) append(true, false)
-  while (right < endB) append(false, true)
+  gap(endA, endB)
   for (let i = 0; i < a.length - endA; i++) rows.push({ left: endA + i, right: endB + i })
-  return { lines, rows, a, b, added, removed }
+  return { lines, groups, rows, a, b, added, removed }
 }
 
 export function compareOutput(previous: string, current: string) {

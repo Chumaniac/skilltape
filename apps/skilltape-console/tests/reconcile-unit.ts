@@ -81,3 +81,27 @@ assert.equal(mixed.added,1);
 assert.equal(mixed.removed,0);
 assert.deepEqual(mixed.rows[5],{left:4,right:5});
 assert.equal(alignedOutput(mixed.b.join("\n"),mixed.a.join("\n")).removed,1);
+
+const originalLog = Array.from({length:6000}, (_,i) => "run "+(i+1));
+const editedLog = originalLog.slice();
+editedLog[4900] = "failed";
+editedLog.splice(100,0,...Array.from({length:300},(_,i)=>"task "+i));
+const logDiff = alignedOutput(originalLog.join("\n"), editedLog.join("\n"));
+assert.equal(logDiff.lines.length,301);
+assert.deepEqual(logDiff.groups,[0,300]);
+assert.equal(logDiff.added,300);
+assert.deepEqual(logDiff.rows[5200],{left:4900,right:5200});
+assert.equal(alignedOutput(editedLog.join("\n"),originalLog.join("\n")).removed,300);
+const inserted = "repeat\n".repeat(30);
+assert.equal(compareOutput("anchor\nwas", inserted+"anchor\nnow").length, 31);
+for (const [a,b] of [
+  ["start\n"+inserted+"end", "other\n"+inserted+"fin"],
+  ["\n".repeat(65536),"\n".repeat(65535)],
+  [originalLog.join("\n"), editedLog.join("\n")],
+  ["A\nB\n"+inserted+"C\nD", "B\nA\n"+inserted+"D\nC"],
+]) {
+  const diff = alignedOutput(a,b);
+  for (const [key,source] of [["left",a],["right",b]] as const) {
+    assert.deepEqual(diff.rows.flatMap(row=>row[key]===undefined?[]:[row[key]]),source.split("\n").map((_,i)=>i));
+  }
+}
