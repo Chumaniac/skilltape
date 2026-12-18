@@ -6,7 +6,11 @@
 
 [![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
-录制命令和输入，重放任务，对比运行结果。当前为测试版。
+同一条命令上次能跑通，这次改了什么？SkillTape 把命令和输入录成可复用的 Agent 技能。重放后，你可以对照两次输出，找到变化的行，单独重试失败的任务。当前为测试版。
+
+**[粘贴两份输出](https://chumaniac.github.io/skilltape/#compare)** · [试用库存核对示例](https://chumaniac.github.io/skilltape/#inventory) · [在本机录制第一条命令](docs/guides/quickstart.md)
+
+网页只在当前页面处理文本。录制命令、查看退出状态要用本机版。重放和验证需要 macOS 或 Linux。
 
 ## 下载 · v0.5.14
 
@@ -17,11 +21,15 @@
 | macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-apple-darwin.tar.gz) |
 | Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-unknown-linux-gnu.tar.gz) |
 
-Windows 支持录制、编译、检查和导出。重放与验证需要 macOS 或 Linux。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/checksums.txt)
+Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/checksums.txt)
 
-**[对比两次运行的输出](https://chumaniac.github.io/skilltape/)**　直接粘贴两份文本，或切换示例里的实收数量再重放。网页按行号对比，保留空格和空行，忽略换行格式。内容只在当前页面处理。命令录制和退出状态请使用本机版。
+## 找出两次运行的差别
 
-**[在线体验库存核对](https://chumaniac.github.io/skilltape/#inventory)**　修改实收数量，计算差异，下载表格。要在电脑上复用清单，展开「更多下载选项」，导出输入文件，按[快速开始](#快速开始)操作。
+1. 打开「对比输出」，分别粘贴上次和本次的日志。网页按行号对比，保留空格和空行，忽略换行格式。
+2. 搜索错误码。选「只导出行号」，把改动位置发给同事。这个文件不含搜索词或日志原文，普通差异文件仍包含原文。
+3. 收到行号的人打开相同的日志，在「按行号定位」里选择上次或本次输出，输入行号即可查看。
+
+手头没有日志？打开[库存核对示例](https://chumaniac.github.io/skilltape/#inventory)，改一项实收数量，计算差异，再下载表格。
 
 [![SkillTape 库存示例，填写清单后查看多收和少收的物品](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
 
@@ -35,13 +43,9 @@ Windows 支持录制、编译、检查和导出。重放与验证需要 macOS �
 
 </details>
 
-在「对比输出」里查找错误码。选「只导出行号」就能把改动位置发给同事，不带搜索词和日志原文。收到行号后，在「按行号定位」中选择上次或本次输出，直接跳到那处改动。普通差异文件仍包含原文。
+## 录制与重放
 
-## 可以做什么
-
-- 记录本机命令和输入，生成可重放的 Skill。
-- 在隔离环境里重放，查看结果和需要重试的步骤。
-- 一起导出输入、结果和校验记录，供他人复核。
+在本机录制命令和输入，生成技能。重放会在系统隔离环境中运行，结束后可以检查每步结果，导出输入、结果和校验记录。分享前请先检查文件里的敏感内容。
 
 ![终端里依次运行 capture、compile、lint、verify 四条命令并得到成功的 Receipt](docs/assets/quickstart-terminal.svg)
 
@@ -85,6 +89,10 @@ cargo build --locked -p skilltape-cli
 - [构建控制台和桌面应用](docs/build.md)
 - [排错](docs/troubleshooting.md)
 
-## 参与
+## 给开发者
+
+[命令行入口](crates/skilltape-cli/)负责解析参数，[执行器](crates/skilltape-runner/)负责重放，[验证模块](crates/skilltape-verify/)生成核验结果。要改日志对比，先看[输出页面](apps/skilltape-console/src/pages/OutputDesk.tsx)和[本机接口](apps/skilltape-console-api/)。
+
+按[构建说明](docs/build.md)装好依赖后，运行 `cargo test --workspace --locked` 检查 Rust 工作区，运行 `npm --prefix apps/skilltape-console run test:unit` 检查网页示例与主题。只改文档时可先运行 `python3 scripts/test_user_documentation.py`。
 
 [贡献指南](CONTRIBUTING.md) · [报告安全问题](SECURITY.md) · 许可证：[MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE)，任选其一
