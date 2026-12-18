@@ -582,3 +582,78 @@ fn regression_report_discloses_unverified_cases_and_assertion_targets() {
     );
     assert_eq!(result["cases"][1]["candidate_receipt"], "repair-a1");
 }
+
+#[test]
+fn guarded_retry_rejects_stale_and_duplicate_requests_before_execution() {
+    let (_temp, plan, root) = fixture();
+    prepare(&plan, &root);
+    command()
+        .args(["batch", "run"])
+        .arg(&root)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let retry = |ids: &[&str], number: &str| {
+        let mut cmd = command();
+        cmd.args(["batch", "retry"])
+            .arg(&root)
+            .args(["--yes", "--if-attempt", number]);
+        for id in ids {
+            cmd.args(["--case", id]);
+        }
+        cmd
+    };
+    for invalid in [
+        ["repair", "accepted"],
+        ["repair", "repair"],
+        ["repair", "unknown"],
+    ] {
+        retry(&invalid, "1").assert().failure();
+        assert_eq!(inspect(&root)["cases"][1]["attempt_count"], 1);
+    }
+    retry(&["repair"], "1").assert().code(3);
+    retry(&["repair"], "1").assert().failure();
+    let result = inspect(&root);
+    assert_eq!(result["cases"][1]["attempt_count"], 2);
+    assert_eq!(result["cases"][0]["attempt_count"], 1);
+}
+
+#[test]
+fn selected_failures_are_retried_once_and_mixed_snapshot_targets_are_rejected() {
+    let (temp, plan, root) = fixture();
+    fs::write(
+        temp.path().join("materials/inputs/accepted/source.txt"),
+        "invalid",
+    )
+    .unwrap();
+    prepare(&plan, &root);
+    command()
+        .args(["batch", "run"])
+        .arg(&root)
+        .arg("--yes")
+        .assert()
+        .code(3);
+    let retry = || {
+        let mut cmd = command();
+        cmd.args(["batch", "retry"]).arg(&root).args([
+            "--yes",
+            "--case",
+            "repair",
+            "--case",
+            "accepted",
+            "--if-attempt",
+            "1",
+        ]);
+        cmd
+    };
+    retry()
+        .arg("--input")
+        .arg(temp.path().join("materials/inputs/repair"))
+        .assert()
+        .failure();
+    retry().assert().code(3);
+    let result = inspect(&root);
+    for i in 0..2 {
+        assert_eq!(result["cases"][i]["attempt_count"], 2);
+    }
+}

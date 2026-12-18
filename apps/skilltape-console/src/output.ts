@@ -154,7 +154,30 @@ export function lineIndex({ lines, rows }: ReturnType<typeof alignedOutput>, hit
   return hits ? hits.map(entry) : lines.map((_, i) => entry(i))
 }
 
-export function findChange({ lines, rows }: ReturnType<typeof alignedOutput>, side: 'left' | 'right', line: number) {
-  if (!Number.isSafeInteger(line) || line < 1) return -1
-  return lines.findIndex(item => rows[item.number - 1][side] === line - 1)
+type Comparison = ReturnType<typeof alignedOutput>
+type Side = 'left' | 'right'
+// Build only the requested side. Weak keys release both indices with the old comparison.
+// Values are change indices plus one, leaving zero for an unchanged source line.
+const jumps = new WeakMap<Comparison, Partial<Record<Side, Uint32Array>>>()
+
+export function findChange(comparison: Comparison, side: Side, line: number, orNext = false) {
+  const length = side === 'left' ? comparison.a.length : comparison.b.length
+  if (!Number.isSafeInteger(line) || line < 1 || line > length) return -1
+  let sides = jumps.get(comparison)
+  if (!sides) {
+    sides = {}
+    jumps.set(comparison, sides)
+  }
+  let index = sides[side]
+  if (!index) {
+    index = new Uint32Array(length)
+    for (let i = 0; i < comparison.lines.length; i++) {
+      const source = comparison.rows[comparison.lines[i].number - 1][side]
+      if (source !== undefined) index[source] = i + 1
+    }
+    sides[side] = index
+  }
+  let pos = line - 1
+  if (orNext) while (pos < length && !index[pos]) pos++
+  return (index[pos] ?? 0) - 1
 }

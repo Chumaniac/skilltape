@@ -109,6 +109,10 @@ try {
     await lineInput.fill(line)
     await lineInput.press('Enter')
     assert.match(await desk.locator('.line-tools span').innerText(), expected)
+    if (line === '1') {
+      await desk.getByRole('button',{name:'跳到后面的第一处改动'}).click()
+      assert.match(await desk.locator('.diff-row[data-current=true]').innerText(), /sample 17/)
+    }
   }
   await desk.getByLabel('按哪份输出定位').selectOption('left')
   await lineInput.fill('18')

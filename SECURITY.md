@@ -68,6 +68,8 @@ Windows preview is explicitly fail-closed and does not satisfy the isolation thr
 
 ## Vulnerability disclosure
 
+[Report a vulnerability privately](https://github.com/Chumaniac/skilltape/security/advisories/new).
+
 GitHub Private Vulnerability Reporting is enabled and is the confidential
 security-reporting channel for this repository. Use the Private Vulnerability
 Report entry point on the [repository Security page](https://github.com/Chumaniac/skilltape/security).

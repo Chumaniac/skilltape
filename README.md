@@ -12,16 +12,18 @@
 
 网页只在当前页面处理文本。录制命令、查看退出状态要用本机版。重放和验证需要 macOS 或 Linux。
 
-## 下载 · v0.5.14
+批量重试可逐个指定失败或取消的任务。先用 `skilltape batch inspect ./work --json` 查看尝试次数。若两项都只试过一次，执行 `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes`。如果其中一项已被处理，整组选项会在启动前被拒绝。中途打断后请重新检查各项状态。替换输入时一次仅选一项。
+
+## 下载 · v0.5.15
 
 | 系统 | 下载 |
 | --- | --- |
-| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-pc-windows-msvc.zip) |
-| macOS · Apple 芯片 | [桌面应用](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-app-v0.5.14-aarch64-apple-darwin.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-aarch64-apple-darwin.tar.gz) |
-| macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-apple-darwin.tar.gz) |
-| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-unknown-linux-gnu.tar.gz) |
+| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-x86_64-pc-windows-msvc.zip) |
+| macOS · Apple 芯片 | [桌面应用](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-app-v0.5.15-aarch64-apple-darwin.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-aarch64-apple-darwin.tar.gz) |
+| macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-x86_64-unknown-linux-gnu.tar.gz) |
 
-Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/checksums.txt)
+Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/checksums.txt)
 
 ## 找出两次运行的差别
 
@@ -58,7 +60,7 @@ Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/ins
 不需要账号、密钥或环境变量。
 
 1. 在[在线页面](https://chumaniac.github.io/skilltape/#inventory)填好数量，点击「计算差异」，再展开「更多下载选项」，选择「导出输入 JSON」，下载 `request.json`。
-2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.14)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
+2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.15)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
 3. 运行任务。`inputs` 和 `run` 必须是还不存在的目录。
 
 ```sh
@@ -96,3 +98,5 @@ cargo build --locked -p skilltape-cli
 按[构建说明](docs/build.md)装好依赖后，运行 `cargo test --workspace --locked` 检查 Rust 工作区，运行 `npm --prefix apps/skilltape-console run test:unit` 检查网页示例与主题。只改文档时可先运行 `python3 scripts/test_user_documentation.py`。
 
 [贡献指南](CONTRIBUTING.md) · [报告安全问题](SECURITY.md) · 许可证：[MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE)，任选其一
+
+[参与贡献](CONTRIBUTING.md) · [社区准则](CODE_OF_CONDUCT.md) · [安全说明](SECURITY.md) · [私下报告安全问题](https://github.com/Chumaniac/skilltape/security/advisories/new)

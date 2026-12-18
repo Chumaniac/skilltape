@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.15 — 2026-12-18
+
+- Validate a complete retry selection under the workspace lock. Use --if-attempt to reject stale retry requests.
+- Reuse a line index for repeated jumps and offer the next change after an unchanged line.
+
 ## 0.5.14 — 2026-12-18
 
 - Share a line-number index of all or matching changes without log contents or search terms.
