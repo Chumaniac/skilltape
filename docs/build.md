@@ -1,6 +1,6 @@
 # 构建 SkillTape 的 Mac 应用
 
-Mac 桌面应用适用于 Apple 芯片。Windows 和 Linux 提供命令行与本机控制台。Windows 可录制、编译、检查和导出，重放与验证需要 macOS 或 Linux。 [查看各平台下载](../README.md#下载)
+Mac 桌面应用适用于 Apple 芯片。Windows 和 Linux 提供命令行与本机控制台。Windows 可录制、编译、检查和导出，重放与验证需要 macOS 或 Linux。 [查看各平台下载](https://github.com/Chumaniac/skilltape/releases/latest)
 
 下面介绍如何从源码组装 Apple 芯片版应用。请在仓库根目录操作，构建 Mac 程序需安装 Xcode Command Line Tools。打包时请使用新的空白工作区，不要带入个人数据。
 
