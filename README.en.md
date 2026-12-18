@@ -10,7 +10,9 @@ Turn a real local workflow into a reviewable Agent Skill you can replay and veri
 
 **Beta** · [Release notes](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.14)
 
-Share the line numbers of matching changes without including log text or search terms. Jump to a change using the original line number in either output. Full JSON reports still include both sides of each change.
+**[Compare two logs](https://chumaniac.github.io/skilltape/#compare)** · [Try the inventory example](https://chumaniac.github.io/skilltape/#inventory) · [Record a command locally](docs/guides/quickstart.md)
+
+Paste both outputs into the browser to see which lines changed. Text stays on the page. Share the line numbers of matching changes without including log text or search terms. Jump to a change using the original line number in either output. Full JSON reports still include both sides of each change.
 
 ## Downloads · v0.5.14
 
@@ -23,9 +25,7 @@ Share the line numbers of matching changes without including log text or search 
 
 Windows supports recording, compiling, checking and exporting. Replay and verification require macOS or Linux. [Installation](docs/guides/installation.md) · [Checksums](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/checksums.txt)
 
-[Try the inventory example](https://chumaniac.github.io/skilltape/). Change a quantity and export the differences. Run commands with the local tools.
-
-[![SkillTape inventory example](docs/preview/online.png)](https://chumaniac.github.io/skilltape/)
+[![SkillTape inventory example](docs/preview/online.png)](https://chumaniac.github.io/skilltape/#inventory)
 
 ## What it does
 
@@ -41,7 +41,7 @@ Windows supports recording, compiling, checking and exporting. Replay and verifi
 
 No account, API key or environment variable is needed.
 
-1. Fill in quantities on the [online page](https://chumaniac.github.io/skilltape/), export the task input, and save the downloaded file as `request.json`.
+1. Fill in quantities on the [online page](https://chumaniac.github.io/skilltape/#inventory), export the task input, and save the downloaded file as `request.json`.
 2. Get the command-line tool: download it from the [release page](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.14) (see the [installation guide](docs/guides/installation.md)), or build it from source with the commands below. A source build uses the Rust version in [rust-toolchain.toml](rust-toolchain.toml).
 3. Run the task. `inputs` and `run` must be directories that do not exist yet.
 
@@ -72,6 +72,8 @@ The desktop application is available for Apple Silicon Macs only.
 - [Build the Console and desktop application](docs/build.md)
 - [Back up and recover a workspace](docs/workspace-backup.md)
 
-## Contributing
+## For developers
+
+Follow the [Rust CLI](crates/skilltape-cli/) through the [runner](crates/skilltape-runner/) to [verification](crates/skilltape-verify/). The [output comparison view](apps/skilltape-console/src/pages/OutputDesk.tsx) lives in the React console. See the [build guide](docs/build.md) for setup, then run `cargo test --workspace --locked` or `npm --prefix apps/skilltape-console run test:unit` for the part you changed.
 
 [Contributing guide](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · License: [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option
