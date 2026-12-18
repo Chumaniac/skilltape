@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/Chumaniac/skilltape/blob/main/SECURITY.md
-    about: Read SECURITY.md for the private reporting path. Do not post exploit details in a public Issue.
+    url: https://github.com/Chumaniac/skilltape/security/advisories/new
+    about: Use the private form. Do not post exploit details in a public Issue.

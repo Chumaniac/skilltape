@@ -140,3 +140,10 @@ assert.equal(findChange(shifted, 'right', 1), 0);
 assert.equal(findChange(shifted, 'left', 3), 1);
 assert.equal(findChange(shifted, 'right', 4), 1);
 for (const n of [0,1,3.5,NaN,4]) assert.equal(findChange(shifted, 'left', n), -1);
+
+assert.equal(findChange(shifted, 'right', 2, true), 1);
+assert.equal(findChange(shifted, 'left', 1, true), 1);
+assert.equal(findChange(shifted, 'right', 2), -1);
+assert.equal(findChange(shifted, 'right', 0, true), -1);
+assert.equal(findChange(alignedOutput("a","a"), 'left', 1, true), -1);
+assert.equal(findChange(alignedOutput("a","a\nb"), 'left', 1, true), -1);

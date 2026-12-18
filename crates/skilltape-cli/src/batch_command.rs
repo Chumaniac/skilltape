@@ -19,6 +19,9 @@ use skilltape_verify::{package_fingerprint, ReceiptStatus, RunContext};
 
 use super::run_command::{self, VerifyConfig};
 
+#[path = "batch_command/selection.rs"]
+mod selection;
+
 const INPUT_BYTES: u64 = 128 * 1024 * 1024;
 const OUTPUT_ADMISSION_BYTES: u64 = 256 * 1024 * 1024;
 const DELIVERY_RESERVE: u64 = 66 * 1024 * 1024;
@@ -63,11 +66,14 @@ pub(super) enum BatchCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Explicitly retry one known failed/cancelled case, optionally with a new input snapshot.
+    /// Retry selected failed/cancelled cases. An input override requires exactly one case.
     Retry {
         workspace: PathBuf,
-        #[arg(long = "case")]
-        case_id: String,
+        #[arg(long = "case", required = true)]
+        case_ids: Vec<String>,
+        /// Stop before executing if any selected attempt number has changed.
+        #[arg(long)]
+        if_attempt: Option<u8>,
         #[arg(long)]
         input: Option<PathBuf>,
         #[arg(long)]
@@ -873,6 +879,9 @@ fn execute(
 ) -> io::Result<bool> {
     guard.check()?;
     output_admission(root, state)?;
+    if crate::interrupt::is_interrupted() {
+        return Ok(true);
+    }
     let case = state.cases[index].clone();
     let number = (case.attempts.len() + 1) as u8;
     if number as usize > MAX_BATCH_ATTEMPTS {
@@ -1253,7 +1262,8 @@ pub(super) fn run(command: BatchCommand) -> ExitCode {
             }
             BatchCommand::Retry {
                 workspace,
-                case_id,
+                case_ids,
+                if_attempt,
                 input,
                 yes,
                 json,
@@ -1266,26 +1276,24 @@ pub(super) fn run(command: BatchCommand) -> ExitCode {
                 let (plan, mut state) = load(&root)?;
                 materials(&root, &state)?;
                 reconcile(&root, &mut state, &guard)?;
-                let index = state
-                    .cases
-                    .iter()
-                    .position(|case| case.id == case_id)
-                    .ok_or_else(|| fail("case does not exist"))?;
-                let last = state.cases[index]
-                    .attempts
-                    .last()
-                    .ok_or_else(|| fail("case has not run; use batch run"))?;
-                if !matches!(last.status, BatchStatus::Failed | BatchStatus::Cancelled)
-                    || state.cases[index].attempts.len() >= MAX_BATCH_ATTEMPTS
-                {
-                    return Err(fail(
-                        "only known failed or cancelled cases with remaining attempts may retry",
-                    ));
+                let indices = selection::retry_cases(&state, &case_ids, if_attempt)?;
+                if input.is_some() && indices.len() != 1 {
+                    return Err(fail("--input requires a single --case"));
                 }
-                if let Some(input) = input {
-                    retry_input(&root, &mut state, index, &input)?;
+                let mut cancelled = false;
+                for index in indices {
+                    if crate::interrupt::is_interrupted() {
+                        cancelled = true;
+                        break;
+                    }
+                    if let Some(path) = &input {
+                        retry_input(&root, &mut state, index, path)?;
+                    }
+                    if execute(&root, &plan, &mut state, index, &guard)? {
+                        cancelled = true;
+                        break;
+                    }
                 }
-                let cancelled = execute(&root, &plan, &mut state, index, &guard)?;
                 let report = review(&root, false)?;
                 let code = if cancelled {
                     5

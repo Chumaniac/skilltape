@@ -2039,7 +2039,7 @@ dependencies = [
 
 [[package]]
 name = "skilltape-cli"
-version = "0.5.14"
+version = "0.5.15"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -2081,7 +2081,7 @@ dependencies = [
 
 [[package]]
 name = "skilltape-console-api"
-version = "0.5.14"
+version = "0.5.15"
 dependencies = [
  "axum",
  "clap",

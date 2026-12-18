@@ -8,22 +8,24 @@
 
 Turn a real local workflow into a reviewable Agent Skill you can replay and verify before you share it.
 
-**Beta** · [Release notes](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.14)
+**Beta** · [Release notes](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.15)
 
 **[Compare two logs](https://chumaniac.github.io/skilltape/#compare)** · [Try the inventory example](https://chumaniac.github.io/skilltape/#inventory) · [Record a command locally](docs/guides/quickstart.md)
 
 Paste both outputs into the browser to see which lines changed. Text stays on the page. Share the line numbers of matching changes without including log text or search terms. Jump to a change using the original line number in either output. Full JSON reports still include both sides of each change.
 
-## Downloads · v0.5.14
+Use `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes` to retry two failed cases only if both are still on attempt 1. Inspect the batch again after interruption. Input overrides require a single case.
+
+## Downloads · v0.5.15
 
 | System | Download |
 | --- | --- |
-| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-pc-windows-msvc.zip) |
-| macOS · Apple silicon | [App](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-app-v0.5.14-aarch64-apple-darwin.zip) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-aarch64-apple-darwin.tar.gz) |
-| macOS · Intel | [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-apple-darwin.tar.gz) |
-| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/skilltape-v0.5.14-x86_64-unknown-linux-gnu.tar.gz) |
+| Windows x64 | [ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-x86_64-pc-windows-msvc.zip) |
+| macOS · Apple silicon | [App](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-app-v0.5.15-aarch64-apple-darwin.zip) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-aarch64-apple-darwin.tar.gz) |
+| macOS · Intel | [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [tar.gz](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/skilltape-v0.5.15-x86_64-unknown-linux-gnu.tar.gz) |
 
-Windows supports recording, compiling, checking and exporting. Replay and verification require macOS or Linux. [Installation](docs/guides/installation.md) · [Checksums](https://github.com/Chumaniac/skilltape/releases/download/v0.5.14/checksums.txt)
+Windows supports recording, compiling, checking and exporting. Replay and verification require macOS or Linux. [Installation](docs/guides/installation.md) · [Checksums](https://github.com/Chumaniac/skilltape/releases/download/v0.5.15/checksums.txt)
 
 [![SkillTape inventory example](docs/preview/online.png)](https://chumaniac.github.io/skilltape/#inventory)
 
@@ -42,7 +44,7 @@ Windows supports recording, compiling, checking and exporting. Replay and verifi
 No account, API key or environment variable is needed.
 
 1. Fill in quantities on the [online page](https://chumaniac.github.io/skilltape/#inventory), export the task input, and save the downloaded file as `request.json`.
-2. Get the command-line tool: download it from the [release page](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.14) (see the [installation guide](docs/guides/installation.md)), or build it from source with the commands below. A source build uses the Rust version in [rust-toolchain.toml](rust-toolchain.toml).
+2. Get the command-line tool: download it from the [release page](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.15) (see the [installation guide](docs/guides/installation.md)), or build it from source with the commands below. A source build uses the Rust version in [rust-toolchain.toml](rust-toolchain.toml).
 3. Run the task. `inputs` and `run` must be directories that do not exist yet.
 
 ```sh
