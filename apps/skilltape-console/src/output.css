@@ -100,7 +100,9 @@
 
 .line-tools,.line-tools form,.line-tools>div {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .line-tools {justify-content:space-between;gap:8px 16px;padding:0 20px 16px;color:#d9dce4}
-.line-tools summary {cursor:pointer;line-height:44px}
+.line-tools summary {cursor:pointer;line-height:44px;padding:0;font-size:14px;color:#d9dce4}
+.line-tools summary:hover,.line-tools details[open] summary {color:#fff}
+.line-tools details[open] summary {font-weight:600}
 .line-tools input,.line-tools select {color-scheme:dark;background:#17181c;border:1px solid #60626e;border-radius:9px;color:inherit;font:inherit;padding:8px}
 .line-tools input {width:6em;font-variant-numeric:tabular-nums}
 .output-desk .line-tools :is(button,select,input) {min-height:44px}

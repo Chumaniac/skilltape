@@ -101,7 +101,9 @@ try {
   const indexFile = await pendingIndex
   assert.equal(indexFile.suggestedFilename(), 'skilltape-lines.json')
   assert.deepEqual(JSON.parse(await readFile(await indexFile.path(), 'utf8')), [{before:18,after:18},{before:3001,after:3001}])
-  await desk.getByText('按行号定位').click()
+  const jumpMenu = desk.getByText('按行号定位')
+  assert.ok(await jumpMenu.evaluate(el=>el.getBoundingClientRect().height>=44))
+  await jumpMenu.click()
   const lineInput = desk.getByLabel('原始行号')
   for (const [line, expected] of [['1',/没有改动/],['3201',/1 到 3200/]]) {
     await lineInput.fill(line)
