@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { example, reconcile } from '../reconcile'
-import { alignedOutput, searchChanges, nextHit, changeReport, hitPosition } from '../output'
+import { alignedOutput, searchChanges, nextHit, changeReport, hitPosition, type SearchScope } from '../output'
 import { download } from '../download'
 import '../output.css'
 
@@ -38,7 +38,8 @@ export function OutputDesk() {
   const [offset, setOffset] = useState(0)
   const [index, setIndex] = useState(0)
   const [keyword, setKeyword] = useState('')
-  const hits = useMemo(() => searchChanges(runs, keyword), [runs, keyword])
+  const [scope, setScope] = useState<SearchScope>('both')
+  const hits = useMemo(() => searchChanges(runs, keyword, scope), [runs, keyword, scope])
   const position = hitPosition(hits, index)
   function find(direction: 1 | -1) {
     const target = nextHit(hits, index, direction)
@@ -59,6 +60,7 @@ export function OutputDesk() {
   function compare(left: string, right: string) {
     const next = alignedOutput(left, right)
     setKeyword('')
+    setScope('both')
     setComparison(next)
     setEditing(false)
     setOffset(Math.max(0, (next.lines[0]?.number ?? 1) - 4))
@@ -187,6 +189,11 @@ export function OutputDesk() {
           <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>go(index+1)}>下一处</button></>}
       </div>
       {change && <div className="change-search" role="search" aria-label="在差异中查找">
+        <select aria-label="搜索范围" value={scope} onChange={event => setScope(event.currentTarget.value as SearchScope)}>
+          <option value="both">查找两侧</option>
+          <option value="before">只查上次</option>
+          <option value="after">只查本次</option>
+        </select>
         <input type="search" aria-label="查找差异" placeholder="查找错误码或文字" maxLength={256} value={keyword}
           onChange={event => setKeyword(event.currentTarget.value)}
           onKeyDown={event => {
