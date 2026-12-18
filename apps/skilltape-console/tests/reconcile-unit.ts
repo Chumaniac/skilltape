@@ -65,7 +65,7 @@ console.log(
   assert.equal(itemCell(' =1,"a"'), "\"' =1,\"\"a\"\"\"");
 }
 
-import { alignedOutput, compareOutput, searchChanges, nextHit, changeReport, hitPosition } from "../src/output.ts";
+import { alignedOutput, compareOutput, searchChanges, nextHit, changeReport, lineIndex, findChange, hitPosition } from "../src/output.ts";
 assert.deepEqual(compareOutput("甲\r\n乙", "甲\n乙"), []);
 assert.deepEqual(compareOutput("甲\n乙", "甲\n新增\n乙"), [{number:2, before:undefined, after:"新增"}]);
 assert.deepEqual(compareOutput("abc\n", "abc"), [{number:2, before:"", after:undefined}]);
@@ -130,3 +130,13 @@ assert.deepEqual(changeReport(alignedOutput("x\na","a")), [{ before: { line: 1, 
 assert.equal(hitPosition([2,9,22],9),2);
 assert.equal(hitPosition([2,9,22],7),0);
 assert.equal(hitPosition([],0),0);
+
+const shifted = alignedOutput("a\nb\nc", "new\na\nb\nchanged");
+assert.deepEqual(lineIndex(shifted), [{before:null,after:1},{before:3,after:4}]);
+assert.deepEqual(lineIndex(shifted, [1]), [{before:3,after:4}]);
+assert.deepEqual(lineIndex(shifted, []), []);
+assert.deepEqual(lineIndex(alignedOutput("x\ny","y")), [{before:1,after:null}]);
+assert.equal(findChange(shifted, 'right', 1), 0);
+assert.equal(findChange(shifted, 'left', 3), 1);
+assert.equal(findChange(shifted, 'right', 4), 1);
+for (const n of [0,1,3.5,NaN,4]) assert.equal(findChange(shifted, 'left', n), -1);

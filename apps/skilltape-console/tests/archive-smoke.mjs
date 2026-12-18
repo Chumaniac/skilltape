@@ -95,10 +95,31 @@ try {
     {before:{line:18,text:'sample 17'},after:{line:18,text:'error [110]'}},
     {before:{line:3001,text:'sample 3000'},after:{line:3001,text:'ERROR [503]'}},
   ])
+  const numbers = desk.getByRole('button',{name:'只导出行号'})
+  const pendingIndex = page.waitForEvent('download')
+  await numbers.click()
+  const indexFile = await pendingIndex
+  assert.equal(indexFile.suggestedFilename(), 'skilltape-lines.json')
+  assert.deepEqual(JSON.parse(await readFile(await indexFile.path(), 'utf8')), [{before:18,after:18},{before:3001,after:3001}])
+  await desk.getByText('按行号定位').click()
+  const lineInput = desk.getByLabel('原始行号')
+  for (const [line, expected] of [['1',/没有改动/],['3201',/1 到 3200/]]) {
+    await lineInput.fill(line)
+    await lineInput.press('Enter')
+    assert.match(await desk.locator('.line-tools span').innerText(), expected)
+  }
+  await desk.getByLabel('按哪份输出定位').selectOption('left')
+  await lineInput.fill('18')
+  await lineInput.press('Enter')
+  assert.match(await desk.locator('.diff-row[data-current=true]').innerText(),/sample 17/)
+  await lineInput.fill('3001')
+  await desk.getByRole('button',{name:'查看改动'}).click()
+  assert.match(await desk.locator('.diff-row[data-current=true]').innerText(),/503/)
   await page.screenshot({path:join(evidence,'log-search.png'),fullPage:true})
   await search.press('Shift+Enter')
   assert.match(await desk.locator('.diff-row[data-current=true]').innerText(),/error \[110\]/)
   await search.fill('[.*]')
+  assert.ok(await numbers.isDisabled())
   assert.ok(await desk.locator('.change-search button').first().isDisabled())
   assert.ok(await desk.getByRole('button',{name:'导出匹配行'}).isDisabled())
   await search.press('Escape')

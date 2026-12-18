@@ -144,3 +144,17 @@ export function changeReport({ lines, rows, a, b }: ReturnType<typeof alignedOut
   }
   return hits ? hits.map(entry) : lines.map((_, i) => entry(i))
 }
+
+// Coordinates refer to source files, even when an insertion shifts the two sides.
+export function lineIndex({ lines, rows }: ReturnType<typeof alignedOutput>, hits?: number[]) {
+  function entry(index: number) {
+    const { left, right } = rows[lines[index].number - 1]
+    return { before: left === undefined ? null : left + 1, after: right === undefined ? null : right + 1 }
+  }
+  return hits ? hits.map(entry) : lines.map((_, i) => entry(i))
+}
+
+export function findChange({ lines, rows }: ReturnType<typeof alignedOutput>, side: 'left' | 'right', line: number) {
+  if (!Number.isSafeInteger(line) || line < 1) return -1
+  return lines.findIndex(item => rows[item.number - 1][side] === line - 1)
+}

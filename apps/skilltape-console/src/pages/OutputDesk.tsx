@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { example, reconcile } from '../reconcile'
-import { alignedOutput, searchChanges, nextHit, changeReport, hitPosition, type SearchScope } from '../output'
+import { alignedOutput, searchChanges, nextHit, changeReport, lineIndex, findChange, hitPosition, type SearchScope } from '../output'
 import { download } from '../download'
 import '../output.css'
 
@@ -37,6 +37,7 @@ export function OutputDesk() {
   const [inline, setInline] = useState(false)
   const [offset, setOffset] = useState(0)
   const [index, setIndex] = useState(0)
+  const [jumpError, setJumpError] = useState('')
   const [keyword, setKeyword] = useState('')
   const [scope, setScope] = useState<SearchScope>('both')
   const hits = useMemo(() => searchChanges(runs, keyword, scope), [runs, keyword, scope])
@@ -61,6 +62,7 @@ export function OutputDesk() {
     const next = alignedOutput(left, right)
     setKeyword('')
     setScope('both')
+    setJumpError('')
     setComparison(next)
     setEditing(false)
     setOffset(Math.max(0, (next.lines[0]?.number ?? 1) - 4))
@@ -105,6 +107,7 @@ export function OutputDesk() {
     : rows.slice(from, from + 12).map((_, i) => from + i)
   function go(i: number, filtered = changedOnly) {
     const next = Math.max(0, Math.min(i, runs.length - 1))
+    setJumpError('')
     setIndex(next)
     setOffset(Math.max(0, (filtered ? next : (runs[next]?.number ?? 1) - 1) - 3))
   }
@@ -209,6 +212,32 @@ export function OutputDesk() {
           onClick={() => download(changeReport(comparison, keyword ? hits : undefined), 'skilltape-changes.json')}>
           {keyword ? '导出匹配行' : '导出全部差异'}
         </button>
+      </div>}
+      {change && <div className="line-tools">
+        <details>
+          <summary>按行号定位</summary>
+          <form onChange={() => setJumpError('')} onSubmit={event => {
+            event.preventDefault()
+            const data = new FormData(event.currentTarget)
+            const side = data.get('side') === 'left' ? 'left' : 'right'
+            const n = Number(data.get('line'))
+            const limit = side === 'left' ? a.length : b.length
+            if (!Number.isSafeInteger(n) || n < 1 || n > limit) return setJumpError('请输入 1 到 ' + limit + ' 之间的行号')
+            const target = findChange(comparison, side, n)
+            if (target < 0) return setJumpError('这一行没有改动')
+            go(target)
+          }}>
+            <select name="side" aria-label="按哪份输出定位"><option value="right">本次</option><option value="left">上次</option></select>
+            <input name="line" aria-label="原始行号" inputMode="numeric" required pattern="[0-9]+" maxLength={6} placeholder="行号" />
+            <button type="submit">查看改动</button>
+            <span role="status">{jumpError}</span>
+          </form>
+        </details>
+        <div>
+          <small>{keyword ? '匹配的改动' : '全部改动'} · 不含原文</small>
+          <button type="button" disabled={Boolean(keyword) && !hits.length}
+            onClick={() => download(lineIndex(comparison, keyword ? hits : undefined), 'skilltape-lines.json')}>只导出行号</button>
+        </div>
       </div>}
       <div className="diff-modes">
         <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>

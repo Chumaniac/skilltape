@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.14 — 2026-12-18
+
+- Share a line-number index of all or matching changes without log contents or search terms.
+- Jump to a change using the original line number in either version.
+
 ## 0.5.13 — 2026-12-18
 
 - Limit changed-line searches to the previous or current output. Navigation and JSON export use the same matching rows.
