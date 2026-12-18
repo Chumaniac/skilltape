@@ -101,11 +101,13 @@ export function compareOutput(previous: string, current: string) {
 }
 
 // Search the actual changed text, never our placeholder for a missing line.
-export function searchChanges(lines: ReturnType<typeof alignedOutput>['lines'], query: string) {
+export type SearchScope = 'both' | 'before' | 'after'
+export function searchChanges(lines: ReturnType<typeof alignedOutput>['lines'], query: string, scope: SearchScope = 'both') {
   const needle = query.toLowerCase()
   const hits: number[] = []
   if (needle) lines.forEach(({ before, after }, index) => {
-    if (before?.toLowerCase().includes(needle) || after?.toLowerCase().includes(needle)) hits.push(index)
+    if ((scope !== 'after' && before?.toLowerCase().includes(needle)) ||
+        (scope !== 'before' && after?.toLowerCase().includes(needle))) hits.push(index)
   })
   return hits
 }

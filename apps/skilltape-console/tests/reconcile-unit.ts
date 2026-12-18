@@ -108,6 +108,10 @@ for (const [a,b] of [
 
 const logs = alignedOutput("unchanged ERROR\nold ErrOr\nmatch\nclear\nremoved [.*]", "unchanged ERROR\nnew\nmatch\nERROR\nremoved");
 assert.deepEqual(searchChanges(logs.lines,"error"), [0,1]);
+assert.deepEqual(searchChanges(logs.lines,"error","before"), [0]);
+assert.deepEqual(searchChanges(logs.lines,"error","after"), [1]);
+assert.deepEqual(searchChanges(logs.lines,"[.*]","after"), []);
+assert.deepEqual(searchChanges(alignedOutput("same", "x\nsame").lines,"x","before"), []);
 assert.deepEqual(searchChanges(logs.lines,"[.*]"), [2]);
 assert.deepEqual(searchChanges(logs.lines,""), []);
 assert.deepEqual(searchChanges(alignedOutput("a\nb", "a\nx\nb").lines,"x"),[0]);

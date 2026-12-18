@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.13 — 2026-12-18
+
+- Limit changed-line searches to the previous or current output. Navigation and JSON export use the same matching rows.
+- Improve result contrast and keep search controls within narrow windows.
+
 ## 0.5.12 — 2026-12-18
 
 - Export all changes or only search matches as JSON, with original line numbers on both sides. Missing lines and empty strings stay distinct.
