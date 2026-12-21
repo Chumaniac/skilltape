@@ -50,9 +50,14 @@ createRoot(document.getElementById('root')!).render(<RenderBoundary>
 
 function Workspace() {
   const [sheet, setSheet] = useState(location.hash === '#inventory')
+  useEffect(() => {
+    const followLocation = () => setSheet(location.hash === '#inventory')
+    window.addEventListener('hashchange', followLocation)
+    return () => window.removeEventListener('hashchange', followLocation)
+  }, [])
   function choose(next: boolean) {
-    setSheet(next)
-    history.replaceState(null, '', next ? '#inventory' : '#compare')
+    if (next === sheet) return
+    location.hash = next ? '#inventory' : '#compare'
   }
   return <main id="main-content" className="trial-content">
     <nav className="desk-tabs" aria-label="工具">
