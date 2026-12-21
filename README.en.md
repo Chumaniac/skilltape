@@ -2,7 +2,7 @@
 
 # SkillTape
 
-[中文](README.md)
+[中文](README.md) · [All projects](https://chumaniac.github.io/Chumaniac/)
 
 [![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
@@ -42,16 +42,31 @@ Windows supports recording, compiling, checking and exporting. Replay and verifi
 No account, API key or environment variable is needed.
 
 1. Fill in quantities on the [online page](https://chumaniac.github.io/skilltape/#inventory), export the task input, and save the downloaded file as `request.json`.
-2. Get the command-line tool: download it from the [release page](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.15) (see the [installation guide](docs/guides/installation.md)), or build it from source with the commands below. A source build uses the Rust version in [rust-toolchain.toml](rust-toolchain.toml).
-3. Run the task. `inputs` and `run` must be directories that do not exist yet.
+2. On macOS or Linux, follow the [installation guide](docs/guides/installation.md) for the [v0.5.15 CLI](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.15). On Windows, [create and export a Skill](docs/guides/quickstart.md#windows-create-and-export-a-skill) instead. Replay is unavailable on Windows.
+3. Check your Downloads folder. If your browser used a different filename or folder, replace the path after `--request`.
+
+```sh
+work="$(mktemp -d "$HOME/skilltape.XXXXXXXX")" &&
+  skilltape starter new reconcile --request "$HOME/Downloads/request.json" --output "$work/inputs" &&
+  skilltape starter run "$work/inputs" --output "$work/run" --yes &&
+  printf '%s\n' "$work/run/delivery/artifacts/report.json"
+```
+
+Each run creates a new folder in your home directory. The last line prints the full path to the report on success.
+
+<details>
+<summary>Build from source</summary>
+
+Install the Rust version in [rust-toolchain.toml](rust-toolchain.toml), run these commands, then run the example above in the same shell.
 
 ```sh
 git clone https://github.com/Chumaniac/skilltape.git
 cd skilltape
 cargo build --locked -p skilltape-cli
-./target/debug/skilltape starter new reconcile --request request.json --output inputs
-./target/debug/skilltape starter run inputs --output run --yes
+export PATH="$PWD/target/debug:$PATH"
 ```
+
+</details>
 
 Use `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes` to retry two failed cases only if both are still on attempt 1. Inspect the batch again after interruption. Input overrides require a single case.
 

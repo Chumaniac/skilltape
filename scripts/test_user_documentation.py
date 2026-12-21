@@ -139,6 +139,9 @@ class UserDocumentationContractTests(unittest.TestCase):
         self.assertTrue(QUICKSTART.is_file())
         text = QUICKSTART.read_text(encoding="utf-8")
         for fragment in (
+            f"v{RELEASE_VERSION} release",
+            f'SKILLTAPE_VERSION="{RELEASE_VERSION}"',
+            f'$env:SKILLTAPE_VERSION = "{RELEASE_VERSION}"',
             "## macOS and Linux",
             "bwrap",
             "sandbox-exec",

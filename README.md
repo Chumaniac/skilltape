@@ -2,7 +2,7 @@
 
 # SkillTape
 
-[English](README.en.md)
+[English](README.en.md) · [全部项目](https://chumaniac.github.io/Chumaniac/)
 
 [![Build](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chumaniac/skilltape/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-555)](LICENSE)
 
@@ -60,16 +60,31 @@ Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/ins
 不需要账号、密钥或环境变量。
 
 1. 在[在线页面](https://chumaniac.github.io/skilltape/#inventory)填好数量，点击「计算差异」，再展开「更多下载选项」，选择「导出输入 JSON」，下载 `request.json`。
-2. 准备命令行工具：从[发行页](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.15)下载（步骤见[安装指南](docs/guides/installation.md)），或按下面的命令从源码构建。源码构建使用 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本。
-3. 运行任务。`inputs` 和 `run` 必须是还不存在的目录。
+2. 在 macOS 或 Linux 上按[安装指南](docs/guides/installation.md)安装 [v0.5.15 命令行工具](https://github.com/Chumaniac/skilltape/releases/tag/v0.5.15)。Windows 支持[创建和导出技能](docs/guides/quickstart.md#windows-create-and-export-a-skill)，暂不支持下面的重放步骤。
+3. 确认文件在「下载」文件夹里。如果浏览器改了文件名或保存位置，请修改 `--request` 后面的路径。
+
+```sh
+work="$(mktemp -d "$HOME/skilltape.XXXXXXXX")" &&
+  skilltape starter new reconcile --request "$HOME/Downloads/request.json" --output "$work/inputs" &&
+  skilltape starter run "$work/inputs" --output "$work/run" --yes &&
+  printf '%s\n' "$work/run/delivery/artifacts/report.json"
+```
+
+每次运行都会在主目录新建一个文件夹。核对成功后，最后一行会显示报告的完整路径。
+
+<details>
+<summary>想从源码构建？</summary>
+
+安装 [rust-toolchain.toml](rust-toolchain.toml) 指定的 Rust 版本，运行下列命令，再在同一终端执行上面的核对步骤。
 
 ```sh
 git clone https://github.com/Chumaniac/skilltape.git
 cd skilltape
 cargo build --locked -p skilltape-cli
-./target/debug/skilltape starter new reconcile --request request.json --output inputs
-./target/debug/skilltape starter run inputs --output run --yes
+export PATH="$PWD/target/debug:$PATH"
 ```
+
+</details>
 
 批量重试可逐个指定失败或取消的任务。先用 `skilltape batch inspect ./work --json` 查看尝试次数。若两项都只试过一次，执行 `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes`。如果其中一项已被处理，整组选项会在启动前被拒绝。中途打断后请重新检查各项状态。替换输入时一次仅选一项。
 
