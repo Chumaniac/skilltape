@@ -2,7 +2,7 @@
 .output-desk :is(p,h1,h2){margin:0}
 .output-desk h1{font-size:clamp(23px,2.6vw,30px);font-weight:620;letter-spacing:-.025em;line-height:1.45}
 .output-desk header p,.desk-foot,.desk-sample,.desk-tools small,.desk-review span,.desk-pair small{font-size:13px;line-height:1.65;color:var(--muted)}
-.desk-sample,.desk-pair label>span,.desk-tools,.desk-review>div:first-child,.desk-file{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.desk-sample,.desk-pair .desk-source>span,.desk-tools,.desk-review>div:first-child,.desk-file{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .desk-sample strong{color:var(--text);margin-right:6px}
 .output-desk :is(button,select){font-weight:500;line-height:1.4;font-family:inherit;font-size:13px;color:var(--text);border-radius:7px;border:1px solid var(--line);background:var(--ui-surface);cursor:pointer;min-height:36px;padding:6px 12px;box-shadow:none}
 .output-desk select{width:auto}
@@ -11,12 +11,12 @@
 .output-desk :focus-visible{outline:2px solid var(--tool-accent);outline-offset:2px}
 .desk-editor,.desk-review{overflow:hidden;border-radius:12px;background:var(--ui-surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .desk-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.desk-pair label{display:grid;min-width:0;gap:0;margin:0;color:var(--text)}
-.desk-pair label+label{border-left:1px solid var(--line)}
-.desk-pair label>span{padding:12px 20px;background:var(--ui-card);font-size:14px;border-bottom:1px solid var(--line)}
+.desk-pair .desk-source{display:grid;min-width:0;gap:0;margin:0;color:var(--text)}
+.desk-pair .desk-source+.desk-source{border-left:1px solid var(--line)}
+.desk-pair .desk-source>span{padding:12px 20px;background:var(--ui-card);font-size:14px;border-bottom:1px solid var(--line)}
 .desk-file i{font:600 16px/22px ui-monospace,monospace;text-align:center;width:22px;border-radius:5px}
-.desk-pair label:first-child i{background:var(--ui-warn-soft);color:var(--ui-warn-text)}
-.desk-pair label:last-child i{background:var(--ui-ok-soft);color:var(--ui-ink)}
+.desk-pair .desk-source:first-child i{background:var(--ui-warn-soft);color:var(--ui-warn-text)}
+.desk-pair .desk-source:last-child i{background:var(--ui-ok-soft);color:var(--ui-ink)}
 .desk-pair small,.desk-tools small,.desk-review span{margin-left:auto;font-variant-numeric:tabular-nums}
 .desk-pair textarea{resize:vertical;width:100%;min-width:0;box-sizing:border-box;height:clamp(210px,26vh,420px);min-height:160px;padding:20px;border:0;border-radius:0;box-shadow:none;background:var(--ui-surface);color:var(--text);font:14px/1.85 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:2}
 .desk-pair textarea:focus-visible{outline-offset:-2px}
@@ -26,9 +26,9 @@
 .desk-review>div:first-child,.desk-review>p{padding:14px 20px}
 .desk-review h2{font-size:16px;letter-spacing:0}
 @media(max-width:760px){
- .desk-pair{grid-template-columns:minmax(0,1fr)}.desk-pair label+label{border:0;border-top:1px solid var(--line)}
+ .desk-pair{grid-template-columns:minmax(0,1fr)}.desk-pair .desk-source+.desk-source{border:0;border-top:1px solid var(--line)}
  .desk-pair textarea{font-size:16px;height:180px;padding:12px}
- .desk-pair label>span,.desk-lines p,.desk-review>div:first-child,.desk-tools{padding:12px}
+ .desk-pair .desk-source>span,.desk-lines p,.desk-review>div:first-child,.desk-tools{padding:12px}
  .desk-sample,.desk-tools,.desk-review>div:first-child{gap:6px}
  .desk-sample strong,.desk-review h2{flex-basis:100%}
  .desk-tools small{display:none}.desk-tools button{flex:auto}
