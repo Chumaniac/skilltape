@@ -30,3 +30,12 @@ For a matrix build, pass `--binary-dir target/aarch64-apple-darwin/release` to `
 The application opens the saved Capture timeline first. Use File → Open workspace for an existing evidence directory. The quantity worksheet remains available as a separate local calculation; changing the initial page does not execute or mutate a workspace.
 
 Publication manifest inspection is non-executing: it checks the prepared runtime identity and actual hashes. Invoke `scripts/application_manifest.py` from a trusted parent directory containing both app and ZIP; it refuses paths that escape that directory. The runtime builder only executes known `target/release` or `target/<host>/release` compiler outputs from this checkout.
+
+## 早期独立桌面版
+
+SkillTape 的桌面应用和命令行工具在本仓库一起维护。[当前下载](../README.md)包含各平台的版本和使用说明。
+
+需要复现 2026 年 11 月 11 日的版本时，可查看[独立仓库最后一次提交的源码](https://github.com/Chumaniac/skilltape/tree/01af82bb869e4aa35b71581cd3027a294e898408)，或从对应发行页下载当时的 Mac 安装包、使用指南和校验文件。
+
+- [初版](https://github.com/Chumaniac/skilltape/releases/tag/user-2026.11.11)
+- [中文界面版](https://github.com/Chumaniac/skilltape/releases/tag/user-2026.11.11-zh)
