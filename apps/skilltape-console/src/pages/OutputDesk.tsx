@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { example, reconcile } from '../reconcile'
 import { alignedOutput, searchChanges, nextHit, changeReport, lineIndex, findChange, hitPosition, type SearchScope } from '../output'
 import { download } from '../download'
@@ -13,6 +13,7 @@ function runSample(received: number) {
 }
 const recording = runSample(4)
 const firstReplay = runSample(5)
+type Snapshot = { text: string; action: '导入' | '粘贴'; redo: boolean }
 const limit = 65536
 const display = (line?: string) => line === undefined ? '（没有这一行）' : line === '' ? '（空行）' : line
 
@@ -54,16 +55,48 @@ export function OutputDesk() {
   const [exampleMode, setExampleMode] = useState(true)
   const [dirty, setDirty] = useState(false)
   // A direct large paste avoids the browser constructing thousands of editing operations.
-  // Preserve one undo per side until another edit replaces it.
-  const [pastes, setPastes] = useState<(string | undefined)[]>([])
-  function edit(side: number, value: string, undo?: string) {
-    (side ? setAfter : setBefore)(value)
-    setPastes(current => side ? [current[0], undo] : [undo, current[1]])
+  // Swap one snapshot per side on undo/redo. An ordinary edit ends that history.
+  const [history, setHistory] = useState<(Snapshot | undefined)[]>([])
+  const reads = useRef([0, 0])
+  const lastSide = useRef(0)
+  const wasEditing = useRef(false)
+  useLayoutEffect(() => {
+    if (editing) document.getElementById('desk-text-' + lastSide.current)?.focus()
+    else if (wasEditing.current) document.getElementById('desk-result')?.focus()
+    wasEditing.current = editing
+  }, [editing])
+  function edit(side: number, value: string, item?: Snapshot) {
+    reads.current[side]++
+    if (side) setAfter(value)
+    else setBefore(value)
+    setHistory(current => side ? [current[0], item] : [item, current[1]])
     setDirty(true)
     setExampleMode(false)
   }
+  function restore(side: number, item: Snapshot) {
+    edit(side, item.text, { text: side ? after : before, action: item.action, redo: !item.redo })
+    document.getElementById('desk-text-' + side)?.focus()
+  }
+  async function openLog(side: number, file: File, previous: string) {
+    const request = ++reads.current[side]
+    const tooLong = '每份最多 65,536 个字符。请分段对比，原文已保留。'
+    if (file.size > limit * 3 + 3) return window.alert(tooLong)
+    try {
+      const bytes = await file.arrayBuffer()
+      if (request !== reads.current[side]) return
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\r\n?/g, '\n')
+      if (text.includes('\0')) throw new Error('binary')
+      if (text.length > limit) return window.alert(tooLong)
+      if (text !== previous) edit(side, text, { text: previous, action: '导入', redo: false })
+    } catch {
+      if (request !== reads.current[side]) return
+      window.alert('无法读取日志。请选择 UTF-8 文本文件，原文已保留。')
+    }
+  }
   const [quantity, setQuantity] = useState(5)
   function compare(left: string, right: string) {
+    reads.current[0]++
+    reads.current[1]++
     const next = alignedOutput(left, right)
     setKeyword('')
     setScope('both')
@@ -78,7 +111,7 @@ export function OutputDesk() {
   function replay(n: number) {
     if (!exampleMode && !window.confirm('载入示例会替换两份输出。继续吗？')) return
     const next = runSample(n)
-    setPastes([])
+    setHistory([])
     setBefore(recording)
     setAfter(next)
     setQuantity(n)
@@ -148,9 +181,18 @@ export function OutputDesk() {
     </div>
     <div className="desk-editor" hidden={!editing}>
     <div className="desk-pair">
-      {([before, after] as const).map((value, i) => <label key={i}>
-        <span><span className="desk-file"><i aria-hidden="true">{i ? "+" : "−"}</i><b>{i ? '本次输出' : '上次输出'}</b></span><small>{value.length.toLocaleString()} / 65,536</small></span>
-        <textarea value={value} maxLength={limit} placeholder="在这里粘贴输出" spellCheck={false} wrap="off"
+      {([before, after] as const).map((value, i) => <div className="desk-source" key={i}>
+        <span><label htmlFor={'desk-text-' + i} className="desk-file"><i aria-hidden="true">{i ? "+" : "−"}</i><b>{i ? '本次输出' : '上次输出'}</b></label>
+          <button type="button" aria-label={i ? '打开本次日志' : '打开上次日志'}
+            onClick={() => document.getElementById('desk-log-' + i)?.click()}>打开日志</button>
+          <input type="file" id={'desk-log-' + i} hidden accept=".log,.txt,text/plain" onChange={e => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void openLog(i, file, value)
+          }} />
+          <small>{value.length.toLocaleString()} / 65,536</small></span>
+        <textarea id={'desk-text-' + i} value={value} maxLength={limit} placeholder="在这里粘贴输出" spellCheck={false} wrap="off"
+          onFocus={() => { lastSide.current = i }}
           onPaste={e=>{
             const el = e.currentTarget
             const text = e.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')
@@ -164,34 +206,36 @@ export function OutputDesk() {
               if (value === next) return
               el.value = next
               el.setSelectionRange(cursor, cursor)
-              edit(i, next, value)
+              edit(i, next, { text: value, action: '粘贴', redo: false })
             }
           }}
           onChange={e=>edit(i, e.target.value)}
           onKeyDown={e=>{
-            const undo = pastes[i]
-            if (undo !== undefined && !e.nativeEvent.isComposing && (e.metaKey || e.ctrlKey)
-              && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+            if (e.nativeEvent.isComposing || e.altKey || !(e.metaKey || e.ctrlKey)) return
+            const item = history[i]
+            const key = e.key.toLowerCase()
+            const redo = (key === 'z' && e.shiftKey) || (key === 'y' && e.ctrlKey && !e.shiftKey)
+            if (item && (redo || key === 'z') && item.redo === redo) {
               e.preventDefault()
-              edit(i, undo)
-              return
+              if (!e.repeat) restore(i, item)
+            } else if (e.key === 'Enter') {
+              e.preventDefault()
+              compare(before, after)
             }
-            if (e.key==='Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
-            e.preventDefault(); compare(before, after)
-          } }} />
-      </label>)}
+          }} />
+      </div>)}
     </div>
     <div className="desk-tools">
       <span role="status">{dirty ? "已编辑，点击上方「对比输出」查看变化" : "每份最多 65,536 个字符"}</span>
-      {pastes.map((value, i) => value !== undefined && <button key={i} type="button"
-        onClick={() => edit(i, value)}>撤销粘贴到「{i ? '本次' : '上次'}输出」</button>)}
-      <button type="button" onClick={()=>{ if (!exampleMode && !window.confirm('用本次输出替换上次的内容？')) return; setPastes([]); setBefore(after); compare(after, after); setExampleMode(false) }}
+      {history.map((item, i) => item !== undefined && <button key={i} type="button"
+        onClick={() => restore(i, item)}>{item.redo ? '重做' : '撤销'}{item.action}到「{i ? '本次' : '上次'}输出」</button>)}
+      <button type="button" onClick={()=>{ if (!exampleMode && !window.confirm('用本次输出替换上次的内容？')) return; setHistory([]); setBefore(after); compare(after, after); setExampleMode(false) }}
         disabled={before===after}>将本次作为下次的参照</button>
       <small><kbd>Ctrl / ⌘</kbd> + <kbd>Enter</kbd> 对比</small>
     </div>
     </div>
     <section hidden={editing} className="desk-review" aria-label="输出差异">
-      <div><h2 aria-live="polite">{title}</h2>
+      <div><h2 id="desk-result" tabIndex={-1} aria-live="polite">{title}</h2>
         {!dirty && change && <><span>{index+1} / {runs.length}</span>
           <button type="button" aria-keyshortcuts="Shift+F7" title="Shift + F7" disabled={index===0} onClick={()=>go(index-1)}>上一处</button>
           <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>go(index+1)}>下一处</button></>}
