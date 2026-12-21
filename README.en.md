@@ -12,9 +12,7 @@ Turn a real local workflow into a reviewable Agent Skill you can replay and veri
 
 **[Compare two logs](https://chumaniac.github.io/skilltape/#compare)** · [Try the inventory example](https://chumaniac.github.io/skilltape/#inventory) · [Record a command locally](docs/guides/quickstart.md)
 
-Paste both outputs into the browser to see which lines changed. Text stays on the page. Share the line numbers of matching changes without including log text or search terms. Jump to a change using the original line number in either output. Full JSON reports still include both sides of each change.
-
-Use `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes` to retry two failed cases only if both are still on attempt 1. Inspect the batch again after interruption. Input overrides require a single case.
+Select **编辑原文** (Edit text), paste both logs, then select **对比输出** (Compare output). Use Back and Forward to switch between the log and inventory tools without losing edits. Text stays on the page. Share the line numbers of matching changes without including log text or search terms. Jump to a change using the original line number in either output. Full JSON reports still include both sides of each change.
 
 ## Downloads · v0.5.15
 
@@ -54,6 +52,8 @@ cargo build --locked -p skilltape-cli
 ./target/debug/skilltape starter new reconcile --request request.json --output inputs
 ./target/debug/skilltape starter run inputs --output run --yes
 ```
+
+Use `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes` to retry two failed cases only if both are still on attempt 1. Inspect the batch again after interruption. Input overrides require a single case.
 
 ## System requirements
 

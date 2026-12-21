@@ -12,8 +12,6 @@
 
 网页只在当前页面处理文本。录制命令、查看退出状态要用本机版。重放和验证需要 macOS 或 Linux。
 
-批量重试可逐个指定失败或取消的任务。先用 `skilltape batch inspect ./work --json` 查看尝试次数。若两项都只试过一次，执行 `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes`。如果其中一项已被处理，整组选项会在启动前被拒绝。中途打断后请重新检查各项状态。替换输入时一次仅选一项。
-
 ## 下载 · v0.5.15
 
 | 系统 | 下载 |
@@ -27,9 +25,11 @@ Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/ins
 
 ## 找出两次运行的差别
 
-1. 打开「对比输出」，分别粘贴上次和本次的日志。网页按行号对比，保留空格和空行，忽略换行格式。
+1. 点「编辑原文」，分别粘贴上次和本次的日志，再点「对比输出」。网页按行号对比，保留空格和空行，忽略换行格式。
 2. 搜索错误码。选「只导出行号」，把改动位置发给同事。这个文件不含搜索词或日志原文，普通差异文件仍包含原文。
 3. 收到行号的人打开相同的日志，在「按行号定位」里选择上次或本次输出，输入行号即可查看。
+
+切换「对比输出」和「核对数量」后，可用浏览器的前进和后退返回刚才的工具，已输入的内容会保留到刷新或关闭页面。
 
 手头没有日志？打开[库存核对示例](https://chumaniac.github.io/skilltape/#inventory)，改一项实收数量，计算差异，再下载表格。
 
@@ -70,6 +70,8 @@ cargo build --locked -p skilltape-cli
 ./target/debug/skilltape starter new reconcile --request request.json --output inputs
 ./target/debug/skilltape starter run inputs --output run --yes
 ```
+
+批量重试可逐个指定失败或取消的任务。先用 `skilltape batch inspect ./work --json` 查看尝试次数。若两项都只试过一次，执行 `skilltape batch retry ./work --case a --case b --if-attempt 1 --yes`。如果其中一项已被处理，整组选项会在启动前被拒绝。中途打断后请重新检查各项状态。替换输入时一次仅选一项。
 
 ## 系统要求
 
