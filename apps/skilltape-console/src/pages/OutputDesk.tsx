@@ -93,19 +93,27 @@ export function OutputDesk() {
       window.alert('无法读取日志。请选择 UTF-8 文本文件，原文已保留。')
     }
   }
+  const [returnHint, setReturnHint] = useState('')
   const [quantity, setQuantity] = useState(5)
   function compare(left: string, right: string) {
     reads.current[0]++
     reads.current[1]++
     const next = alignedOutput(left, right)
-    setKeyword('')
-    setScope('both')
+    // A row number is not an identity. Only restore an unambiguous pair.
+    const anchor = runs[index]
+    const same = (row: typeof anchor) => row.before === anchor.before && row.after === anchor.after
+    const match = anchor ? next.lines.findIndex(same) : -1
+    const restored = match >= 0 && !next.lines.some((row,i) => i !== match && same(row)) &&
+      !runs.some((row,i) => i !== index && same(row))
+    const firstHit = !restored && keyword ? searchChanges(next.lines, keyword, scope)[0] : undefined
+    const target = restored ? match : firstHit ?? 0
+    setReturnHint(!anchor || !next.lines.length ? '' : restored ? '已定位到上次查看的差异' :
+      '原差异已变动或重复，已显示' + (firstHit !== undefined ? '首个匹配' : '第一处差异'))
     resetJump()
     setComparison(next)
     setEditing(false)
-    setOffset(Math.max(0, (next.lines[0]?.number ?? 1) - 4))
-    setIndex(0)
-    setChangedOnly(false)
+    setOffset(Math.max(0, (changedOnly ? target : (next.lines[target]?.number ?? 1) - 1) - 3))
+    setIndex(target)
     setDirty(false)
   }
   function replay(n: number) {
@@ -187,6 +195,7 @@ export function OutputDesk() {
   function go(i: number, filtered = changedOnly) {
     const next = Math.max(0, Math.min(i, runs.length - 1))
     resetJump()
+    setReturnHint('')
     setIndex(next)
     setOffset(Math.max(0, (filtered ? next : (runs[next]?.number ?? 1) - 1) - 3))
   }
@@ -302,6 +311,12 @@ export function OutputDesk() {
           <button type="button" aria-keyshortcuts="Shift+F7" title="Shift + F7" disabled={index===0} onClick={()=>go(index-1)}>上一处</button>
           <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>go(index+1)}>下一处</button></>}
       </div>
+      {(returnHint || keyword || changedOnly) && <div className="return-context">
+        <span role="status">{returnHint}{keyword && (returnHint ? ' · ' : '')}{keyword && (hits.length ? hits.length+' 处匹配' : '没有匹配的改动')}</span>
+        {(keyword || changedOnly) && <button type="button" onClick={()=>{
+          setKeyword(''); setScope('both'); setChangedOnly(false); go(index, false)
+        }}>清除筛选{keyword && ' · '+keyword}</button>}
+      </div>}
       <div className="diff-modes">
         <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>
         <button aria-pressed={changedOnly} disabled={!change} onClick={() => { setChangedOnly(!changedOnly); go(index, !changedOnly) }}>只看差异</button>

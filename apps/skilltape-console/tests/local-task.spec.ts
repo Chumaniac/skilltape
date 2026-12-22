@@ -422,3 +422,20 @@ test("the empty result takes a phone user back to the first received count", asy
   await expect(page.getByLabel("实收数量 1", { exact: true })).toBeFocused();
   await expect(page.getByLabel("物品名称 1", { exact: true })).toHaveValue("笔记本");
 });
+
+test("rechecking keeps filters, including when the last matching difference is fixed", async ({ page }) => {
+  await page.goto("/#task");
+  const run = page.getByRole("button", { name: "计算差异", exact: true });
+  await run.click();
+  const query = page.getByRole("searchbox", { name: "搜索核对结果" });
+  await query.fill("笔记本");
+  await page.getByLabel("仅看差异").check();
+  await page.getByRole("button", { name: "笔记本，修改实收数量" }).click();
+  await page.getByLabel("实收数量 1", { exact: true }).fill("5");
+  await run.click();
+  await expect(query).toHaveValue("笔记本");
+  await expect(page.getByLabel("仅看差异")).toBeChecked();
+  await expect(page.locator(".task-filter-empty")).toBeVisible();
+  await page.getByRole("button", { name: "清除筛选 · 查看全部" }).click();
+  await expect(page.locator(".task-table tbody tr")).toHaveCount(2);
+});

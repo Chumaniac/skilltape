@@ -327,8 +327,6 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
         return;
       }
     }
-    setResultPage(0);
-    setQuery("");
     setUnsaved(true);
     setCalculation(null);
     setBusy(true);
@@ -425,6 +423,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
     const term = query.trim().toLowerCase();
     return term ? rows.filter(row=>row.item.toLowerCase().includes(term)) : rows;
   }, [query, scope, groups]);
+  const safePage = Math.min(resultPage, Math.max(0, Math.ceil(visibleRows.length / resultSize) - 1));
   const alreadySaved = !!calculation?.id && history.some(row => row.id === calculation.id);
   return (
     <section className="page-section local-task-workspace" data-view={view} onKeyDown={(event) => {
@@ -578,11 +577,14 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
                 <label className="task-difference-toggle"><input type="checkbox" checked={onlyDifferences}
                   onChange={event => {setScope(event.target.checked ? "differences" : "all");setResultPage(0);}} />仅看差异</label>
               </div>
+              {(query || scope !== "all") && <button className="button" onClick={() => {
+                setQuery(""); setScope("all"); setResultPage(0);
+              }}>清除筛选 · 查看全部</button>}
               <p className="export-scope" aria-live="polite">{visibleRows.length === 0 ? "没有可下载的物品。" :
                 scope !== "all" || query.trim() ? <>只下载筛选出的 {visibleRows.length} 项，包含所有页。</> :
                 <>表格包含全部 {result.rows.length} 项。</>}</p>
-              <PagePicker id="result-page" label="结果" page={resultPage} size={resultSize} total={visibleRows.length} change={setResultPage} />
-              <div className="task-table" key={resultPage}>
+              <PagePicker id="result-page" label="结果" page={safePage} size={resultSize} total={visibleRows.length} change={setResultPage} />
+              <div className="task-table" key={safePage}>
                 <table>
                   <thead>
                     <tr>
@@ -594,7 +596,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.slice(resultPage*resultSize,(resultPage+1)*resultSize).map((r) => (
+                    {visibleRows.slice(safePage*resultSize,(safePage+1)*resultSize).map((r) => (
                       <tr key={r.item} data-difference={r.difference !== 0}>
                         <td>{!jsonMode && r.difference !== 0 ? (
                           <button type="button" className="task-jump" aria-label={r.item + "，修改实收数量"}

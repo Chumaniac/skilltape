@@ -161,3 +161,21 @@
   .desk-review .change-map { flex-basis:100% }
   .output-desk .desk-review .change-counts button { flex-wrap:wrap; min-width:0; padding-inline:4px; justify-content:center; gap:3px }
 }
+
+.output-desk .desk-review .return-context {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:6px; padding:8px 16px; font-size:13px; color:var(--desk-title);
+  border-bottom:1px solid var(--desk-stroke);
+}
+.output-desk .return-context span { color:inherit; margin:0; overflow-wrap:anywhere }
+.return-context button { overflow-wrap:anywhere; max-width:100%; white-space:normal }
+@media(max-width:720px) {
+  .output-desk .desk-review { display:flex; flex-direction:column; min-width:0 }
+  .output-desk .desk-review[hidden] { display:none }
+  .output-desk .desk-review .change-groups { order:2; padding-block:8px }
+  .output-desk .desk-review .change-rail { order:3 }
+  .output-desk .desk-review .desk-utilities { order:4 }
+  .output-desk .desk-review .diff-modes { padding:6px 12px }
+  .output-desk .desk-review .diff-table { min-width:0; max-width:100% }
+  .output-desk .desk-review .return-context { padding:6px 12px }
+}
