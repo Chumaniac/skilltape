@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { example, reconcile } from '../reconcile'
 import { alignedOutput, searchChanges, nextHit, changeReport, lineIndex, findChange, hitPosition, type SearchScope } from '../output'
 import { download } from '../download'
@@ -93,19 +93,27 @@ export function OutputDesk() {
       window.alert('无法读取日志。请选择 UTF-8 文本文件，原文已保留。')
     }
   }
+  const [returnHint, setReturnHint] = useState('')
   const [quantity, setQuantity] = useState(5)
   function compare(left: string, right: string) {
     reads.current[0]++
     reads.current[1]++
     const next = alignedOutput(left, right)
-    setKeyword('')
-    setScope('both')
+    // A row number is not an identity. Only restore an unambiguous pair.
+    const anchor = runs[index]
+    const same = (row: typeof anchor) => row.before === anchor.before && row.after === anchor.after
+    const match = anchor ? next.lines.findIndex(same) : -1
+    const restored = match >= 0 && !next.lines.some((row,i) => i !== match && same(row)) &&
+      !runs.some((row,i) => i !== index && same(row))
+    const firstHit = !restored && keyword ? searchChanges(next.lines, keyword, scope)[0] : undefined
+    const target = restored ? match : firstHit ?? 0
+    setReturnHint(!anchor || !next.lines.length ? '' : restored ? '已定位到上次查看的差异' :
+      '原差异已变动或重复，已显示' + (firstHit !== undefined ? '首个匹配' : '第一处差异'))
     resetJump()
     setComparison(next)
     setEditing(false)
-    setOffset(Math.max(0, (next.lines[0]?.number ?? 1) - 4))
-    setIndex(0)
-    setChangedOnly(false)
+    setOffset(Math.max(0, (changedOnly ? target : (next.lines[target]?.number ?? 1) - 1) - 3))
+    setIndex(target)
     setDirty(false)
   }
   function replay(n: number) {
@@ -125,6 +133,47 @@ export function OutputDesk() {
     return () => window.removeEventListener('beforeunload', protect)
   }, [exampleMode])
   const change = runs[index]
+  // Pre-index categories once, so moving the cursor never scans the entire diff.
+  const categories = useMemo(() => {
+    const entries = [
+      { name: '新增', kind: 'added', positions: [] as number[] },
+      { name: '移除', kind: 'removed', positions: [] as number[] },
+      { name: '修改', kind: 'modified', positions: [] as number[] },
+    ]
+    runs.forEach((item, i) => {
+      entries[item.before === undefined ? 0 : item.after === undefined ? 1 : 2].positions.push(i)
+    })
+    return entries
+  }, [runs])
+  // Three fixed-size tracks summarise the full log even when only 12 rows render.
+  const tracks = useMemo(() => categories.map(({kind, positions}, lane) => {
+    const bins = new Uint32Array(160)
+    for (const i of positions) bins[Math.round((runs[i].number - 1) * (bins.length-1) / Math.max(1,rows.length-1))]++
+    let path = ''
+    bins.forEach((n, x) => {
+      if (n) path += 'M' + x + ' ' + (lane * 10 + 9) + 'v-' + Math.min(8, 5 + Math.floor(Math.log2(n)))
+    })
+    return <path key={kind} data-kind={kind} d={path}/>
+  }), [categories, runs, rows])
+  function seekLine(line: number) {
+    let lo = 0, hi = runs.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (runs[mid].number < line) lo = mid + 1
+      else hi = mid
+    }
+    if (lo && line - runs[lo - 1].number < runs[lo].number - line) lo--
+    if (index !== lo) go(lo)
+  }
+  function jumpByKind(positions: number[]) {
+    let low = 0, high = positions.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (positions[mid] <= index) low = mid + 1
+      else high = mid
+    }
+    if (positions.length) go(positions[low] ?? positions[0])
+  }
   const { groups } = comparison
   // Find the selected block without scanning thousands of separate changes on slider input.
   let group = 0, end = groups.length
@@ -146,6 +195,7 @@ export function OutputDesk() {
   function go(i: number, filtered = changedOnly) {
     const next = Math.max(0, Math.min(i, runs.length - 1))
     resetJump()
+    setReturnHint('')
     setIndex(next)
     setOffset(Math.max(0, (filtered ? next : (runs[next]?.number ?? 1) - 1) - 3))
   }
@@ -155,13 +205,30 @@ export function OutputDesk() {
     : selected.right === undefined ? '上次第 ' + (selected.left + 1) + ' 行移除'
     : selected.left === selected.right ? '第 ' + (selected.left + 1) + ' 行不同'
     : '上次第 ' + (selected.left + 1) + ' 行 · 本次第 ' + (selected.right + 1) + ' 行'
-  return <section className="output-desk" aria-labelledby="desk-title" onKeyDown={e => {
-    if (editing || dirty || !change || (e.key !== 'F7' && e.key !== 'F8') || e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  const searchBox = useRef<HTMLInputElement>(null)
+  const result = useRef<HTMLHeadingElement>(null)
+  const shortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (editing || dirty || !change || e.defaultPrevented || (e.key !== 'F7' && e.key !== 'F8' && e.key !== '/') ||
+        e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.target instanceof Element && e.target.closest('textarea,select,[contenteditable],dialog,input:not([type=range])')) return
+    if (document.querySelector('dialog[open]') || !result.current?.getClientRects().length) return
+    if (e.key === '/') {
+      e.preventDefault()
+      searchBox.current?.focus()
+      searchBox.current?.select()
+      return
+    }
     e.preventDefault()
     const direction = e.shiftKey ? -1 : 1
     if (e.key === 'F8') moveGroup(direction)
     else go(index + direction)
-  }}>
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => shortcut(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return <section className="output-desk" aria-labelledby="desk-title">
     <header>
       <div><h1 id="desk-title">对比运行结果</h1>
         <p>两份输出只在当前页面对比。按 F7 定位下一处。</p>
@@ -235,23 +302,90 @@ export function OutputDesk() {
     </div>
     </div>
     <section hidden={editing} className="desk-review" aria-label="输出差异">
-      <div><h2 id="desk-result" tabIndex={-1} aria-live="polite">{title}</h2>
-        {!dirty && change && <><span>{index+1} / {runs.length}</span>
+      <div><h2 ref={result} id="desk-result" tabIndex={-1} aria-live="polite">{title}</h2>
+        {!dirty && change && <>
+          <button className="find-changes" type="button" aria-label="查找差异" aria-keyshortcuts="/" title="查找差异 (/)" onClick={()=>searchBox.current?.focus()}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
+          </button>
+          <span>{index+1} / {runs.length}</span>
           <button type="button" aria-keyshortcuts="Shift+F7" title="Shift + F7" disabled={index===0} onClick={()=>go(index-1)}>上一处</button>
           <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>go(index+1)}>下一处</button></>}
       </div>
+      {(returnHint || keyword || changedOnly) && <div className="return-context">
+        <span role="status">{returnHint}{keyword && (returnHint ? ' · ' : '')}{keyword && (hits.length ? hits.length+' 处匹配' : '没有匹配的改动')}</span>
+        {(keyword || changedOnly) && <button type="button" onClick={()=>{
+          setKeyword(''); setScope('both'); setChangedOnly(false); go(index, false)
+        }}>清除筛选{keyword && ' · '+keyword}</button>}
+      </div>}
+      <div className="diff-modes">
+        <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>
+        <button aria-pressed={changedOnly} disabled={!change} onClick={() => { setChangedOnly(!changedOnly); go(index, !changedOnly) }}>只看差异</button>
+        {count > 12 && <>
+          <button disabled={!from} onClick={() => setOffset(Math.max(0, from-12))}>往前</button>
+          <span>{from+1}–{Math.min(count, from+12)} / {count}</span>
+          <button disabled={from+12>=count} onClick={() => setOffset(from+12)}>往后</button>
+        </>}
+      </div>
+      {groups.length > 1 && <div className="change-groups">
+        <span aria-live="polite">第 {group+1} 段，共 {groups.length} 段</span>
+        <button type="button" title="Shift + F8" aria-keyshortcuts="Shift+F8" disabled={group===0} onClick={()=>moveGroup(-1)}>上一段</button>
+        <button type="button" title="F8" aria-keyshortcuts="F8" disabled={group+1===groups.length} onClick={()=>moveGroup(1)}>下一段</button>
+      </div>}
+      {change && <div className="change-rail">
+        <div className="change-counts">
+          {categories.map(({kind, name, positions}) =>
+            <button type="button" key={kind} data-kind={kind} disabled={!positions.length}
+              title={'跳到下一处' + name} aria-label={name + ' ' + positions.length + '，跳到下一处' + name}
+              onClick={() => jumpByKind(positions)}>
+              {name} <b>{positions.length}</b>
+            </button>)}
+        </div>
+        {runs.length > 1 && <div className="change-map">
+          <svg aria-hidden="true" viewBox="-1 0 162 30" preserveAspectRatio="none">
+            <path className="map-base" d="M0 6H160 M0 16H160 M0 26H160"/>
+            {tracks}
+            <path className="map-cursor" d={'M' + (change.number - 1) * 159 / (rows.length - 1) + ' 0V30'}/>
+          </svg>
+          <input type="range" min={1} max={rows.length} value={change.number}
+            aria-label="定位差异" aria-valuetext={'第 ' + (index+1) + ' 处，共 ' + runs.length + ' 处'}
+            onKeyDown={e=>{
+              if (e.altKey || e.metaKey || e.ctrlKey) return
+              const step = ['ArrowRight','ArrowUp'].includes(e.key) ? 1 : ['ArrowLeft','ArrowDown'].includes(e.key) ? -1 : 0
+              if (step) { e.preventDefault(); go(index+step) }
+            }}
+            onChange={event=>seekLine(event.currentTarget.valueAsNumber)} />
+        </div>}
+      </div>}
+      <div className={'diff-table' + (inline ? ' inline' : '')}>
+        <div className="diff-labels"><strong>−　上次输出</strong><strong>+　本次输出</strong></div>
+        {visible.map(i => {
+          const row = rows[i]
+          const old = row.left === undefined ? undefined : a[row.left]
+          const current = row.right === undefined ? undefined : b[row.right]
+          const same = old === current
+          return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1}>
+            <div><small>{row.left === undefined ? '·' : row.left+1} {same ? '' : '−'}</small><code>{same ? display(old) : changedText(old,current)}</code></div>
+            <div><small>{row.right === undefined ? '·' : row.right+1} {same ? '' : '+'}</small><code>{same ? display(current) : changedText(current,old)}</code></div>
+          </div>
+        })}
+      </div>
+      <div className="desk-utilities" hidden={!change}>
       {change && <div className="change-search" role="search" aria-label="在差异中查找">
         <select aria-label="搜索范围" value={scope} onChange={event => setScope(event.currentTarget.value as SearchScope)}>
           <option value="both">查找两侧</option>
           <option value="before">只查上次</option>
           <option value="after">只查本次</option>
         </select>
-        <input type="search" aria-label="查找差异" placeholder="查找错误码或文字" maxLength={256} value={keyword}
+        <input ref={searchBox} type="search" aria-label="查找差异" placeholder="查找错误码或文字" maxLength={256} value={keyword}
           onChange={event => setKeyword(event.currentTarget.value)}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return
             if (event.key === 'Enter') { event.preventDefault(); find(event.shiftKey ? -1 : 1) }
-            if (event.key === 'Escape') setKeyword('')
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              if (keyword) setKeyword('')
+              else result.current?.focus()
+            }
           }} />
         <span role="status">{!keyword ? '只查有改动的行' : hits.length ? hits.length + ' 处匹配' + (position ? ' · 第 ' + position + ' 处' : '') : '没有匹配的改动'}</span>
         <button type="button" disabled={!hits.length} onClick={() => find(-1)} title="Shift + Enter">上一个匹配</button>
@@ -292,41 +426,6 @@ export function OutputDesk() {
             onClick={() => download(lineIndex(comparison, keyword ? hits : undefined), 'skilltape-lines.json')}>只导出行号</button>
         </div>
       </div>}
-      <div className="diff-modes">
-        <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>
-        <button aria-pressed={changedOnly} disabled={!change} onClick={() => { setChangedOnly(!changedOnly); go(index, !changedOnly) }}>只看差异</button>
-        {count > 12 && <>
-          <button disabled={!from} onClick={() => setOffset(Math.max(0, from-12))}>往前</button>
-          <span>{from+1}–{Math.min(count, from+12)} / {count}</span>
-          <button disabled={from+12>=count} onClick={() => setOffset(from+12)}>往后</button>
-        </>}
-      </div>
-      {groups.length > 1 && <div className="change-groups">
-        <span aria-live="polite">第 {group+1} 段，共 {groups.length} 段</span>
-        <button type="button" title="Shift + F8" aria-keyshortcuts="Shift+F8" disabled={group===0} onClick={()=>moveGroup(-1)}>上一段</button>
-        <button type="button" title="F8" aria-keyshortcuts="F8" disabled={group+1===groups.length} onClick={()=>moveGroup(1)}>下一段</button>
-      </div>}
-      {change && <div className="change-rail">
-        <div className="change-counts">
-          <span>新增 {comparison.added}</span><span>移除 {comparison.removed}</span>
-          <span>修改 {runs.length - comparison.added - comparison.removed}</span>
-        </div>
-        {runs.length > 1 && <input type="range" min={1} max={runs.length} value={index+1}
-          aria-label="定位差异" aria-valuetext={'第 ' + (index+1) + ' 处，共 ' + runs.length + ' 处'}
-          onChange={event=>go(event.currentTarget.valueAsNumber-1)} />}
-      </div>}
-      <div className={'diff-table' + (inline ? ' inline' : '')}>
-        <div className="diff-labels"><strong>−　上次输出</strong><strong>+　本次输出</strong></div>
-        {visible.map(i => {
-          const row = rows[i]
-          const old = row.left === undefined ? undefined : a[row.left]
-          const current = row.right === undefined ? undefined : b[row.right]
-          const same = old === current
-          return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1}>
-            <div><small>{row.left === undefined ? '·' : row.left+1} {same ? '' : '−'}</small><code>{same ? display(old) : changedText(old,current)}</code></div>
-            <div><small>{row.right === undefined ? '·' : row.right+1} {same ? '' : '+'}</small><code>{same ? display(current) : changedText(current,old)}</code></div>
-          </div>
-        })}
       </div>
     </section>
     <p className="desk-foot">{exampleMode && '示例按实收数量重新计算。'}F8 跳到下一段改动，按住 Shift 可往回跳。保留空格与空行，重复内容请对照原文。</p>

@@ -57,6 +57,7 @@ function Workspace() {
   }, [])
   function choose(next: boolean) {
     if (next === sheet) return
+    setSheet(next)
     location.hash = next ? '#inventory' : '#compare'
   }
   return <main id="main-content" className="trial-content">
