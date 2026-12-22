@@ -17,15 +17,48 @@ type Snapshot = { text: string; action: '导入' | '粘贴'; redo: boolean }
 const limit = 65536
 const display = (line?: string) => line === undefined ? '（没有这一行）' : line === '' ? '（空行）' : line
 
-// Only inspect the selected change. Never build a matrix for pasted logs.
-function changedText(value?: string, other?: string) {
-  if (!value || other === undefined) return <mark>{display(value)}</mark>
+// Keep the original diff mark intact even when the search spans its boundary.
+function changedText(value: string | undefined, other: string | undefined, keyword: string) {
+  if (!value) return <mark>{display(value)}</mark>
+  const matches: [number, number][] = []
+  if (keyword) {
+    const text = value.toLowerCase(), needle = keyword.toLowerCase()
+    // A pasted line can contain 65,536 identical characters. Bound the DOM per cell.
+    const offsets: number[] = []
+    if (text.length !== value.length) {
+      let i = 0
+      for (const letter of value) {
+        for (let j = 0; j < letter.toLowerCase().length; j++) offsets.push(i)
+        i += letter.length
+      }
+      offsets.push(i)
+    }
+    for (let pos = text.indexOf(needle); pos >= 0 && matches.length < 64; pos = text.indexOf(needle, pos + needle.length)) {
+      let end = pos + needle.length
+      while (end < offsets.length && offsets[end] === offsets[end - 1]) end++
+      matches.push([offsets[pos] ?? pos, offsets[end] ?? end])
+    }
+  }
+  function part(from: number, to: number) {
+    const nodes = []
+    let cursor = from
+    for (const [a,b] of matches) {
+      if (a >= to) break
+      if (b <= cursor) continue
+      const at = Math.max(a, cursor)
+      nodes.push(value!.slice(cursor, at), <span className="find-ink" key={at}>{value!.slice(at, Math.min(b, to))}</span>)
+      cursor = Math.min(b, to)
+    }
+    return <>{nodes}{value!.slice(cursor, to)}</>
+  }
+  if (other === undefined) return <mark>{part(0, value.length)}</mark>
   const left = Array.from(value), right = Array.from(other)
   let start = 0, tail = 0
   while (start < Math.min(left.length, right.length) && left[start] === right[start]) start++
   while (tail < Math.min(left.length, right.length) - start && left.at(-1-tail) === right.at(-1-tail)) tail++
-  const end = left.length - tail
-  return <>{left.slice(0,start).join('')}<mark>{left.slice(start,end).join('')}</mark>{left.slice(end).join('')}</>
+  const begin = left.slice(0, start).join('').length
+  const end = value.length - left.slice(left.length - tail).join('').length
+  return <>{part(0, begin)}<mark>{part(begin, end)}</mark>{part(end, value.length)}</>
 }
 
 export function OutputDesk() {
@@ -168,7 +201,7 @@ export function OutputDesk() {
     })
     return <path key={kind} data-kind={kind} d={path}/>
   }), [categories, runs, rows])
-  function seekLine(line: number) {
+  function seekLine(line: number, keepPage = false) {
     let lo = 0, hi = runs.length - 1
     while (lo < hi) {
       const mid = (lo + hi) >>> 1
@@ -176,7 +209,11 @@ export function OutputDesk() {
       else hi = mid
     }
     if (lo && line - runs[lo - 1].number < runs[lo].number - line) lo--
-    if (index !== lo) go(lo)
+    if (keepPage) {
+      resetJump()
+      setReturnHint('')
+      setIndex(lo)
+    } else if (index !== lo) go(lo)
   }
   function jumpByKind(positions: number[]) {
     let low = 0, high = positions.length
@@ -414,9 +451,15 @@ export function OutputDesk() {
           const old = row.left === undefined ? undefined : a[row.left]
           const current = row.right === undefined ? undefined : b[row.right]
           const same = old === current
+          const gutter = (number: number | undefined, side: string) => {
+            const label = number === undefined ? '·' : number + 1
+            if (same || number === undefined) return <small>{label}</small>
+            return <button className="line-cursor" type="button" aria-label={'选中' + side + '第 ' + label + ' 行差异'}
+              aria-pressed={change?.number === i + 1} onClick={() => seekLine(i + 1, true)}>{label} {side === '上次' ? '−' : '+'}</button>
+          }
           return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1}>
-            <div><small>{row.left === undefined ? '·' : row.left+1} {same ? '' : '−'}</small><code>{same ? display(old) : changedText(old,current)}</code></div>
-            <div><small><span className={row.left === row.right ? 'shared-number' : undefined}>{row.right === undefined ? '·' : row.right+1}</span> {same ? '' : '+'}</small><code>{same ? display(current) : changedText(current,old)}</code></div>
+            <div>{gutter(row.left,'上次')}<code>{same ? display(old) : changedText(old,current,scope === 'after' ? '' : keyword)}</code></div>
+            <div>{gutter(row.right,'本次')}<code>{same ? display(current) : changedText(current,old,scope === 'before' ? '' : keyword)}</code></div>
           </div>
         })}
       </div>
