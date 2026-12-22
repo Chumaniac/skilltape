@@ -125,11 +125,39 @@
   display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:5px 10px;
   background:transparent; border:1px solid #ffffff20; color:#e1e4ea; font-size:12px;
 }
-.change-counts [data-kind=added] { --signal:#79dab4 }
-.change-counts [data-kind=removed] { --signal:#f8a098 }
-.change-counts [data-kind=modified] { --signal:#ebc684 }
+.change-rail [data-kind=added] { --signal:#79dab4 }
+.change-rail [data-kind=removed] { --signal:#f8a098 }
+.change-rail [data-kind=modified] { --signal:#ebc684 }
 .change-counts b { color:var(--signal); font-variant-numeric:tabular-nums }
 .output-desk .desk-review .change-counts button:not(:disabled):is(:hover,:focus-visible) { border-color:var(--signal);background:#ffffff12 }
 .output-desk .desk-review .change-counts button:disabled { opacity:.55 }
 .output-desk .change-rail input { accent-color:var(--desk-cursor) }
 @media(max-width:640px) { .output-desk .desk-review .change-counts button { min-height:44px; padding-inline:8px } }
+
+.change-map { position:relative; flex:1 1 220px; border-radius:7px; background:var(--desk-toolbar); height:44px; overflow:hidden }
+.change-map svg { position:absolute; inset:6px; width:calc(100% - 12px); height:32px; pointer-events:none; fill:none; stroke-width:1.2 }
+.change-map .map-base { stroke:var(--desk-stroke); stroke-width:1; vector-effect:non-scaling-stroke }
+.change-map .map-cursor { stroke:var(--desk-cursor); stroke-width:3; vector-effect:non-scaling-stroke }
+.change-map:focus-within { outline:2px solid var(--desk-cursor); outline-offset:2px }
+.output-desk .change-rail .change-map input { opacity:0; display:block; cursor:ew-resize; width:100%; height:100%; margin:0; touch-action:pan-y }
+@media(forced-colors:active) { .output-desk .change-rail .change-map input { opacity:1 } }
+
+.change-map path[data-kind] { stroke:var(--signal); stroke-linecap:round }
+.desk-review .desk-utilities:not([hidden]) { padding-top:16px; margin-top:14px; border-top:1px solid var(--desk-stroke) }
+.output-desk .desk-review .find-changes { display:inline-grid; place-items:center; border-color:transparent; width:38px; padding:0; margin-inline-start:4px }
+.output-desk .desk-utilities .line-tools { padding-bottom:0 }
+@media(max-width:580px) {
+  .desk-review>div:first-child .find-changes { margin-inline-start:0 }
+  .output-desk .desk-review .change-counts { width:100% }
+  .output-desk .desk-review .change-counts button { flex:1 }
+}
+
+@media(max-width:580px) {
+  .output-desk .desk-review .diff-modes,
+  .output-desk .desk-review .change-groups { gap:4px; padding-inline:10px; align-items:center }
+  .output-desk .desk-review :is(.diff-modes,.change-groups) button { min-height:44px; min-width:0; padding:6px 8px; font-size:12px }
+  .output-desk .desk-review :is(.diff-modes,.change-groups) span { font-size:12px; margin:0 auto; overflow-wrap:anywhere; min-width:0; flex:1; font-variant-numeric:tabular-nums }
+  .desk-review .diff-modes span { text-align:center }
+  .desk-review .change-map { flex-basis:100% }
+  .output-desk .desk-review .change-counts button { flex-wrap:wrap; min-width:0; padding-inline:4px; justify-content:center; gap:3px }
+}
