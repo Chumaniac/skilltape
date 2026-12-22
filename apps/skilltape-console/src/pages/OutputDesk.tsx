@@ -45,6 +45,17 @@ export function OutputDesk() {
     setNearby(-1)
   }
   const [keyword, setKeyword] = useState('')
+  const [mode, setMode] = useState<'change' | 'group' | 'match'>('change')
+  const searchAnchor = useRef<number | null>(null)
+  function updateSearch(text: string, filtered = changedOnly) {
+    if (text && !keyword) searchAnchor.current = index
+    if (!text) {
+      go(searchAnchor.current ?? index, filtered)
+      searchAnchor.current = null
+    }
+    setKeyword(text)
+    setMode(text ? 'match' : 'change')
+  }
   const [scope, setScope] = useState<SearchScope>('both')
   const hits = useMemo(() => searchChanges(runs, keyword, scope), [runs, keyword, scope])
   const position = hitPosition(hits, index)
@@ -113,6 +124,8 @@ export function OutputDesk() {
     setComparison(next)
     setEditing(false)
     setOffset(Math.max(0, (changedOnly ? target : (next.lines[target]?.number ?? 1) - 1) - 3))
+    searchAnchor.current = keyword ? target : null
+    if (mode === 'group' && next.groups.length < 2) setMode(keyword ? 'match' : 'change')
     setIndex(target)
     setDirty(false)
   }
@@ -181,6 +194,16 @@ export function OutputDesk() {
     const mid = (group + end) >>> 1
     if (groups[mid] <= index) group = mid
     else end = mid
+  }
+  const byMatch = mode === 'match' && Boolean(keyword)
+  const byGroup = mode === 'group' && groups.length > 1
+  const current = byGroup ? group : index
+  const total = byGroup ? groups.length : runs.length
+  const unit = byMatch ? '一个匹配' : byGroup ? '一段' : '一处'
+  function navigate(direction: 1 | -1) {
+    if (byMatch) find(direction)
+    else if (byGroup) moveGroup(direction)
+    else go(index + direction)
   }
   function moveGroup(delta: number) {
     const target = groups[group + delta]
@@ -304,18 +327,51 @@ export function OutputDesk() {
     <section hidden={editing} className="desk-review" aria-label="输出差异">
       <div><h2 ref={result} id="desk-result" tabIndex={-1} aria-live="polite">{title}</h2>
         {!dirty && change && <>
-          <button className="find-changes" type="button" aria-label="查找差异" aria-keyshortcuts="/" title="查找差异 (/)" onClick={()=>searchBox.current?.focus()}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
-          </button>
-          <span>{index+1} / {runs.length}</span>
-          <button type="button" aria-keyshortcuts="Shift+F7" title="Shift + F7" disabled={index===0} onClick={()=>go(index-1)}>上一处</button>
-          <button type="button" aria-keyshortcuts="F7" title="F7" disabled={index===runs.length-1} onClick={()=>go(index+1)}>下一处</button></>}
+          <div className="change-navigation">
+            <select aria-label="定位方式" value={byMatch ? 'match' : byGroup ? 'group' : 'change'}
+              onChange={event => setMode(event.currentTarget.value as typeof mode)}>
+              <option value="change">差异</option>
+              {groups.length > 1 && <option value="group">改动段</option>}
+              {keyword && <option value="match">匹配</option>}
+            </select>
+            {!byMatch && <span aria-live="polite">{current + 1} / {total}</span>}
+            {([-1, 1] as const).map(direction =>
+              <button key={direction} type="button"
+                aria-keyshortcuts={(direction < 0 ? 'Shift+' : '') + (byMatch ? 'Enter' : byGroup ? 'F8' : 'F7')}
+                title={(direction < 0 ? 'Shift + ' : '') + (byMatch ? 'Enter' : byGroup ? 'F8' : 'F7')}
+                disabled={byMatch ? !hits.length : direction < 0 ? current === 0 : current === total - 1}
+                onClick={() => navigate(direction)}>{direction < 0 ? '上' : '下'}{unit}</button>)}
+          </div></>}
       </div>
+      {change && <div className="change-search" role="search" aria-label="在差异中查找">
+        <select aria-label="搜索范围" value={scope} onChange={event => setScope(event.currentTarget.value as SearchScope)}>
+          <option value="both">查找两侧</option>
+          <option value="before">只查上次</option>
+          <option value="after">只查本次</option>
+        </select>
+        <input ref={searchBox} type="search" aria-label="查找差异" aria-keyshortcuts="/" placeholder="查找差异  /" maxLength={256} value={keyword}
+          onChange={event => updateSearch(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.nativeEvent.isComposing) return
+            if (event.key === 'Enter') { event.preventDefault(); setMode('match'); find(event.shiftKey ? -1 : 1) }
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              if (keyword) updateSearch('')
+              else result.current?.focus()
+            }
+          }} />
+        <span role="status">{!keyword ? '只查有改动的行' : hits.length ? hits.length + ' 处匹配' + (position ? ' · 第 ' + position + ' 处' : '') : '没有匹配的改动'}</span>
+        <button type="button" disabled={Boolean(keyword) && !hits.length}
+          title="JSON 包含匹配行两侧的完整原文和行号，分享前请检查内容"
+          onClick={() => download(changeReport(comparison, keyword ? hits : undefined), 'skilltape-changes.json')}>
+          {keyword ? '导出匹配行' : '导出全部差异'}
+        </button>
+      </div>}
       {(returnHint || keyword || changedOnly) && <div className="return-context">
-        <span role="status">{returnHint}{keyword && (returnHint ? ' · ' : '')}{keyword && (hits.length ? hits.length+' 处匹配' : '没有匹配的改动')}</span>
+        {returnHint && <span role="status">{returnHint}</span>}
         {(keyword || changedOnly) && <button type="button" onClick={()=>{
-          setKeyword(''); setScope('both'); setChangedOnly(false); go(index, false)
-        }}>清除筛选{keyword && ' · '+keyword}</button>}
+          updateSearch('', false); setScope('both'); setChangedOnly(false); searchBox.current?.focus()
+        }}>清除筛选</button>}
       </div>}
       <div className="diff-modes">
         <button className="desktop-mode" aria-pressed={inline} onClick={() => setInline(!inline)}>{inline ? '改为并排' : '逐行查看'}</button>
@@ -326,11 +382,6 @@ export function OutputDesk() {
           <button disabled={from+12>=count} onClick={() => setOffset(from+12)}>往后</button>
         </>}
       </div>
-      {groups.length > 1 && <div className="change-groups">
-        <span aria-live="polite">第 {group+1} 段，共 {groups.length} 段</span>
-        <button type="button" title="Shift + F8" aria-keyshortcuts="Shift+F8" disabled={group===0} onClick={()=>moveGroup(-1)}>上一段</button>
-        <button type="button" title="F8" aria-keyshortcuts="F8" disabled={group+1===groups.length} onClick={()=>moveGroup(1)}>下一段</button>
-      </div>}
       {change && <div className="change-rail">
         <div className="change-counts">
           {categories.map(({kind, name, positions}) =>
@@ -340,7 +391,7 @@ export function OutputDesk() {
               {name} <b>{positions.length}</b>
             </button>)}
         </div>
-        {runs.length > 1 && <div className="change-map">
+        {rows.length > 12 && runs.length > 1 && <div className="change-map">
           <svg aria-hidden="true" viewBox="-1 0 162 30" preserveAspectRatio="none">
             <path className="map-base" d="M0 6H160 M0 16H160 M0 26H160"/>
             {tracks}
@@ -365,37 +416,11 @@ export function OutputDesk() {
           const same = old === current
           return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1}>
             <div><small>{row.left === undefined ? '·' : row.left+1} {same ? '' : '−'}</small><code>{same ? display(old) : changedText(old,current)}</code></div>
-            <div><small>{row.right === undefined ? '·' : row.right+1} {same ? '' : '+'}</small><code>{same ? display(current) : changedText(current,old)}</code></div>
+            <div><small><span className={row.left === row.right ? 'shared-number' : undefined}>{row.right === undefined ? '·' : row.right+1}</span> {same ? '' : '+'}</small><code>{same ? display(current) : changedText(current,old)}</code></div>
           </div>
         })}
       </div>
       <div className="desk-utilities" hidden={!change}>
-      {change && <div className="change-search" role="search" aria-label="在差异中查找">
-        <select aria-label="搜索范围" value={scope} onChange={event => setScope(event.currentTarget.value as SearchScope)}>
-          <option value="both">查找两侧</option>
-          <option value="before">只查上次</option>
-          <option value="after">只查本次</option>
-        </select>
-        <input ref={searchBox} type="search" aria-label="查找差异" placeholder="查找错误码或文字" maxLength={256} value={keyword}
-          onChange={event => setKeyword(event.currentTarget.value)}
-          onKeyDown={event => {
-            if (event.nativeEvent.isComposing) return
-            if (event.key === 'Enter') { event.preventDefault(); find(event.shiftKey ? -1 : 1) }
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              if (keyword) setKeyword('')
-              else result.current?.focus()
-            }
-          }} />
-        <span role="status">{!keyword ? '只查有改动的行' : hits.length ? hits.length + ' 处匹配' + (position ? ' · 第 ' + position + ' 处' : '') : '没有匹配的改动'}</span>
-        <button type="button" disabled={!hits.length} onClick={() => find(-1)} title="Shift + Enter">上一个匹配</button>
-        <button type="button" disabled={!hits.length} onClick={() => find(1)} title="Enter">下一个匹配</button>
-        <button type="button" disabled={Boolean(keyword) && !hits.length}
-          title="JSON 包含匹配行两侧的完整原文和行号，分享前请检查内容"
-          onClick={() => download(changeReport(comparison, keyword ? hits : undefined), 'skilltape-changes.json')}>
-          {keyword ? '导出匹配行' : '导出全部差异'}
-        </button>
-      </div>}
       {change && <div className="line-tools">
         <details>
           <summary>按行号定位</summary>
