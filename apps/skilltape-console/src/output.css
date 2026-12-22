@@ -109,3 +109,27 @@
 .line-tools :focus-visible {outline:2px solid #b7ccf7;outline-offset:2px}
 .line-tools span {color:#f0c7ab}
 @media(max-width:640px){.line-tools {padding-inline:12px}.line-tools form {font-size:16px}.line-tools>div {width:100%;justify-content:space-between}}
+
+.output-desk {
+  --desk-shadow-tint:#10182714;
+  --desk-canvas:#191c22;
+  --desk-toolbar:#23272e;
+  --desk-stroke:#353942;
+  --desk-halo:#b3c8fd16;
+  --desk-cursor:#b3c8fd;
+  --desk-hairline:#ffffff14;
+  --desk-title:#dce3f5;
+}
+.output-desk .change-counts { gap:6px; flex-wrap:wrap }
+.output-desk .desk-review .change-counts button {
+  display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:5px 10px;
+  background:transparent; border:1px solid #ffffff20; color:#e1e4ea; font-size:12px;
+}
+.change-counts [data-kind=added] { --signal:#79dab4 }
+.change-counts [data-kind=removed] { --signal:#f8a098 }
+.change-counts [data-kind=modified] { --signal:#ebc684 }
+.change-counts b { color:var(--signal); font-variant-numeric:tabular-nums }
+.output-desk .desk-review .change-counts button:not(:disabled):is(:hover,:focus-visible) { border-color:var(--signal);background:#ffffff12 }
+.output-desk .desk-review .change-counts button:disabled { opacity:.55 }
+.output-desk .change-rail input { accent-color:var(--desk-cursor) }
+@media(max-width:640px) { .output-desk .desk-review .change-counts button { min-height:44px; padding-inline:8px } }

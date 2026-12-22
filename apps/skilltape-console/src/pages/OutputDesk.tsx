@@ -125,6 +125,27 @@ export function OutputDesk() {
     return () => window.removeEventListener('beforeunload', protect)
   }, [exampleMode])
   const change = runs[index]
+  // Pre-index categories once, so moving the cursor never scans the entire diff.
+  const categories = useMemo(() => {
+    const entries = [
+      { name: '新增', kind: 'added', positions: [] as number[] },
+      { name: '移除', kind: 'removed', positions: [] as number[] },
+      { name: '修改', kind: 'modified', positions: [] as number[] },
+    ]
+    runs.forEach((item, i) => {
+      entries[item.before === undefined ? 0 : item.after === undefined ? 1 : 2].positions.push(i)
+    })
+    return entries
+  }, [runs])
+  function jumpByKind(positions: number[]) {
+    let low = 0, high = positions.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (positions[mid] <= index) low = mid + 1
+      else high = mid
+    }
+    if (positions.length) go(positions[low] ?? positions[0])
+  }
   const { groups } = comparison
   // Find the selected block without scanning thousands of separate changes on slider input.
   let group = 0, end = groups.length
@@ -308,8 +329,12 @@ export function OutputDesk() {
       </div>}
       {change && <div className="change-rail">
         <div className="change-counts">
-          <span>新增 {comparison.added}</span><span>移除 {comparison.removed}</span>
-          <span>修改 {runs.length - comparison.added - comparison.removed}</span>
+          {categories.map(({kind, name, positions}) =>
+            <button type="button" key={kind} data-kind={kind} disabled={!positions.length}
+              title={'跳到下一处' + name} aria-label={name + ' ' + positions.length + '，跳到下一处' + name}
+              onClick={() => jumpByKind(positions)}>
+              {name} <b>{positions.length}</b>
+            </button>)}
         </div>
         {runs.length > 1 && <input type="range" min={1} max={runs.length} value={index+1}
           aria-label="定位差异" aria-valuetext={'第 ' + (index+1) + ' 处，共 ' + runs.length + ' 处'}

@@ -101,3 +101,22 @@
 .desk-tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:12px 4px;font-size:14px;box-shadow:none}
 .desk-tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--text);color:var(--text)}
 .trial-nav a{text-decoration:none;font-size:13px;color:var(--muted)}
+
+/* Distinguish the output console from the lighter input tools. */
+.trial-nav, .trial-content { max-width:82rem }
+.trial-content .desk-tabs { display:inline-flex; padding:4px; border:1px solid var(--line); border-radius:10px; background:var(--ui-surface); gap:2px; margin-bottom:18px }
+.trial-content .desk-tabs button { padding:7px 16px; border-radius:7px; min-height:36px }
+.trial-content .desk-tabs button[aria-pressed=true] { color:var(--bg); background:var(--text); box-shadow:none }
+.trial-content .output-desk { max-width:none }
+.trial-content .desk-review { border-radius:16px; box-shadow:0 12px 32px var(--desk-shadow-tint); background:var(--desk-canvas) }
+.trial-content .desk-review>div:first-child { background:var(--desk-toolbar); border-bottom:1px solid var(--desk-stroke); margin-bottom:14px }
+.trial-content .desk-review h2 { display:flex; align-items:center; gap:11px }
+.trial-content .desk-review h2::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--desk-cursor); box-shadow:0 0 0 4px var(--desk-halo) }
+.trial-content .desk-review .change-rail { padding-top:10px; border-top:1px solid var(--desk-hairline) }
+.trial-content .diff-table .diff-labels { background:var(--desk-toolbar); color:var(--desk-title) }
+@media(min-width:850px) {
+  .trial-content .desk-review .diff-modes,
+  .trial-content .desk-review .change-groups { display:inline-flex; vertical-align:middle; min-height:52px; padding-bottom:10px }
+  .trial-content .change-groups { float:right }
+}
+@media(max-width:600px) { .trial-content .desk-tabs button { min-height:44px } }
