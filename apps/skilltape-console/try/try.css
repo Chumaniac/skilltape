@@ -118,3 +118,19 @@
   .trial-content .desk-review .change-groups { display:inline-flex; vertical-align:middle; min-height:52px; padding-bottom:10px }
   .trial-content .change-groups { float:right }
 }
+
+/* Keep changing tools and opening logs in reach of the diff. */
+.trial-content .desk-tabs {width:fit-content;max-width:100%;border:none;background:transparent;border-radius:0;padding:0;margin:0 0 16px;gap:20px}
+.trial-content .desk-tabs a {display:flex;align-items:center;gap:12px;padding:10px 4px;border-radius:0;border:0;border-bottom:2px solid transparent}
+.trial-content .desk-tabs a[aria-current] {box-shadow:none;border-color:var(--text)}
+.trial-content .desk-tabs a:not([aria-current]) {color:var(--muted)}
+.trial-content .desk-review {border-radius:12px}
+.trial-content .desk-review>div:first-child {margin-bottom:0}
+.trial-content .desk-review .change-search {padding-top:10px}
+@media(max-width:760px){
+  .trial-content .desk-tabs {width:100%;gap:8px;margin-bottom:12px}
+  .trial-content .desk-tabs a {justify-content:center;min-height:44px;padding:4px}
+  .trial-content .desk-tabs a span {display:none}
+  .trial-content .output-desk {gap:12px}
+  .trial-content .desk-review>div:first-child {gap:4px;padding:10px 12px}
+}
