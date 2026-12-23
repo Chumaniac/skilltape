@@ -97,16 +97,15 @@
   .trial-content .quantity-editor fieldset>label:first-of-type{grid-column:1/-1}
   .trial-content .quantity-editor fieldset>button{grid-column:3;grid-row:2;align-self:end;justify-self:end}
 }
-.desk-tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin:8px 0 24px}
-.desk-tabs button{border:0;border-radius:0;background:transparent;color:var(--muted);padding:12px 4px;font-size:14px;box-shadow:none}
-.desk-tabs button[aria-pressed=true]{box-shadow:inset 0 -2px var(--text);color:var(--text)}
 .trial-nav a{text-decoration:none;font-size:13px;color:var(--muted)}
 
 /* Distinguish the output console from the lighter input tools. */
 .trial-nav, .trial-content { max-width:82rem }
-.trial-content .desk-tabs { display:inline-flex; padding:4px; border:1px solid var(--line); border-radius:10px; background:var(--ui-surface); gap:2px; margin-bottom:18px }
-.trial-content .desk-tabs button { padding:7px 16px; border-radius:7px; min-height:36px }
-.trial-content .desk-tabs button[aria-pressed=true] { color:var(--bg); background:var(--text); box-shadow:none }
+.trial-content .desk-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:min(100%,420px); padding:4px; border:1px solid var(--line); border-radius:10px; background:var(--ui-surface); gap:4px; margin:8px 0 18px }
+.desk-tabs a { display:grid; gap:2px; padding:8px 12px; border:1px solid transparent; border-radius:7px; color:var(--text); text-decoration:none; line-height:1.4 }
+.desk-tabs a span { color:var(--muted);font-size:12px }
+.desk-tabs a:is(:hover,[aria-current]) { border-color:var(--line);background:var(--bg) }
+.desk-tabs a[aria-current] { box-shadow:inset 2px 0 var(--text) }
 .trial-content .output-desk { max-width:none }
 .trial-content .desk-review { border-radius:16px; box-shadow:0 12px 32px var(--desk-shadow-tint); background:var(--desk-canvas) }
 .trial-content .desk-review>div:first-child { background:var(--desk-toolbar); border-bottom:1px solid var(--desk-stroke); margin-bottom:14px }
@@ -119,4 +118,3 @@
   .trial-content .desk-review .change-groups { display:inline-flex; vertical-align:middle; min-height:52px; padding-bottom:10px }
   .trial-content .change-groups { float:right }
 }
-@media(max-width:600px) { .trial-content .desk-tabs button { min-height:44px } }
