@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.16 — 2026-12-23
+
+- Highlight matching text in output comparisons and select a change from either line-number column.
+- Move between matches, groups and individual changes, then return to the previous position.
+
 ## 0.5.15 — 2026-12-18
 
 - Validate a complete retry selection under the workspace lock. Use --if-attempt to reject stale retry requests.
