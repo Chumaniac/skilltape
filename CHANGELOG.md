@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
+
 ## 0.5.16 — 2026-12-23
 
 - Highlight matching text in output comparisons and select a change from either line-number column.
@@ -100,6 +106,12 @@
 
 ## Unreleased
 
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
+
 ## 0.5.7 — 2026-12-17
 
 - Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
@@ -123,6 +135,12 @@
 
 ## Unreleased
 
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
+
 ## 0.5.7 — 2026-12-17
 
 - Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
@@ -138,6 +156,12 @@
 
 ## Unreleased
 
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
+
 ## 0.5.7 — 2026-12-17
 
 - Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
@@ -151,6 +175,12 @@
   successful evidence and avoiding a repeat run for a known output conflict.
 
 ## Unreleased
+
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
 
 ## 0.5.7 — 2026-12-17
 
@@ -184,6 +214,12 @@
 
 ## Unreleased
 
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
+
 ## 0.5.7 — 2026-12-17
 
 - Review a bounded window of aligned output lines, switch between inline and split views, and isolate changed rows.
@@ -198,6 +234,12 @@
   v0.2.3 release assets are unchanged.
 
 ## Unreleased
+
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
 
 ## 0.5.7 — 2026-12-17
 
