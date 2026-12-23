@@ -55,19 +55,18 @@ function Workspace() {
     window.addEventListener('hashchange', followLocation)
     return () => window.removeEventListener('hashchange', followLocation)
   }, [])
-  function choose(next: boolean) {
-    if (next === sheet) return
-    setSheet(next)
-    location.hash = next ? '#inventory' : '#compare'
-  }
   return <main id="main-content" className="trial-content">
-    <nav className="desk-tabs" aria-label="工具">
-      <button aria-pressed={!sheet} onClick={()=>choose(false)}>对比输出</button>
-      <button aria-pressed={sheet} onClick={()=>choose(true)}>核对数量</button>
+    <nav className="desk-tabs" aria-label="工作区">
+      <a href="#compare" aria-current={!sheet ? 'location' : undefined}>
+        <strong>对比输出</strong><span>找出两次运行的差异</span>
+      </a>
+      <a href="#inventory" aria-current={sheet ? 'location' : undefined}>
+        <strong>核对数量</strong><span>按清单检查实收数量</span>
+      </a>
     </nav>
     <div hidden={sheet}><OutputDesk /></div>
     <div hidden={!sheet}>
-    <LocalTaskPage emptyArt={cassette} />
+    <LocalTaskPage emptyArt={cassette} showExampleResult={new URLSearchParams(location.search).get('case') === 'recount'} />
     <section className="trial-guide" aria-label="SkillTape 使用说明">
       <p><strong>在电脑上重复核对</strong>苹果芯片 Mac 可下载桌面应用。Windows、macOS 和 Linux 提供命令行工具，重放仅支持 macOS 和 Linux。</p>
       <details>

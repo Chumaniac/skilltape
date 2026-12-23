@@ -111,6 +111,7 @@ export function OutputDesk() {
   }, [editing])
   function edit(side: number, value: string, item?: Snapshot) {
     reads.current[side]++
+    setLogNames(current => current[side] ? current.map((name, i) => i === side ? '' : name) : current)
     if (side) setAfter(value)
     else setBefore(value)
     setHistory(current => side ? [current[0], item] : [item, current[1]])
@@ -121,6 +122,8 @@ export function OutputDesk() {
     edit(side, item.text, { text: side ? after : before, action: item.action, redo: !item.redo })
     document.getElementById('desk-text-' + side)?.focus()
   }
+  const [logNames, setLogNames] = useState(['', ''])
+  const [dragSide, setDragSide] = useState<number | null>(null)
   async function openLog(side: number, file: File, previous: string) {
     const request = ++reads.current[side]
     const tooLong = '每份最多 65,536 个字符。请分段对比，原文已保留。'
@@ -132,10 +135,26 @@ export function OutputDesk() {
       if (text.includes('\0')) throw new Error('binary')
       if (text.length > limit) return window.alert(tooLong)
       if (text !== previous) edit(side, text, { text: previous, action: '导入', redo: false })
+      setLogNames(current => current.map((name, i) => i === side ? file.name : name))
+      lastSide.current = side
+      setEditing(true)
     } catch {
       if (request !== reads.current[side]) return
       window.alert('无法读取日志。请选择 UTF-8 文本文件，原文已保留。')
     }
+  }
+  function swapOutputs() {
+    reads.current[0]++
+    reads.current[1]++
+    setBefore(after)
+    setAfter(before)
+    setLogNames([logNames[1], logNames[0]])
+    setHistory([history[1], history[0]])
+    setDirty(true)
+    setExampleMode(false)
+  }
+  function openSide(side: number) {
+    document.getElementById('desk-log-' + side)?.click()
   }
   const [returnHint, setReturnHint] = useState('')
   const [quantity, setQuantity] = useState(5)
@@ -165,6 +184,7 @@ export function OutputDesk() {
   function replay(n: number) {
     if (!exampleMode && !window.confirm('载入示例会替换两份输出。继续吗？')) return
     const next = runSample(n)
+    setLogNames(['', ''])
     setHistory([])
     setBefore(recording)
     setAfter(next)
@@ -291,12 +311,19 @@ export function OutputDesk() {
   return <section className="output-desk" aria-labelledby="desk-title">
     <header>
       <div><h1 id="desk-title">对比运行结果</h1>
-        <p>两份输出只在当前页面对比。按 F7 定位下一处。</p>
+        <p>{exampleMode ? '正在查看库存示例。' : ''}日志只在本页对比。按 F7 跳到下一处差异。</p>
       </div>
 
+      <div className="source-actions">
+        {!editing && [0, 1].map(side => <button type="button" key={side} onClick={() => openSide(side)}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8H3Z"/></svg>
+          {side ? '打开本次日志' : '打开上次日志'}
+        </button>)}
+        {editing && <button type="button" onClick={swapOutputs} disabled={before === after}>⇄ 交换两侧</button>}
       <button type="button" className="desk-run" onClick={() => editing ? compare(before, after) : setEditing(true)}>
         {editing ? '对比输出' : '编辑原文'}
       </button>
+      </div>
     </header>
     <div className="desk-sample">
       <strong>库存示例</strong>
@@ -308,10 +335,25 @@ export function OutputDesk() {
     </div>
     <div className="desk-editor" hidden={!editing}>
     <div className="desk-pair">
-      {([before, after] as const).map((value, i) => <div className="desk-source" key={i}>
+      {([before, after] as const).map((value, i) => <div className="desk-source" key={i} data-dragging={dragSide === i}
+        onDragOver={event => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          event.preventDefault()
+          setDragSide(i)
+        }}
+        onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragSide(null) }}
+        onDrop={event => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          event.preventDefault()
+          setDragSide(null)
+          const files = event.dataTransfer.files
+          if (files.length !== 1) return window.alert('每侧请拖入一份日志，当前内容已保留。')
+          void openLog(i, files[0], value)
+        }}>
         <span><label htmlFor={'desk-text-' + i} className="desk-file"><i aria-hidden="true">{i ? "+" : "−"}</i><b>{i ? '本次输出' : '上次输出'}</b></label>
           <button type="button" aria-label={i ? '打开本次日志' : '打开上次日志'}
-            onClick={() => document.getElementById('desk-log-' + i)?.click()}>打开日志</button>
+            onClick={() => openSide(i)}>打开日志</button>
+          <span className="source-origin">{logNames[i] || '可拖入日志'}</span>
           <input type="file" id={'desk-log-' + i} hidden accept=".log,.txt,text/plain" onChange={e => {
             const file = e.target.files?.[0]
             e.target.value = ''
@@ -356,7 +398,7 @@ export function OutputDesk() {
       <span role="status">{dirty ? "已编辑，点击上方「对比输出」查看变化" : "每份最多 65,536 个字符"}</span>
       {history.map((item, i) => item !== undefined && <button key={i} type="button"
         onClick={() => restore(i, item)}>{item.redo ? '重做' : '撤销'}{item.action}到「{i ? '本次' : '上次'}输出」</button>)}
-      <button type="button" onClick={()=>{ if (!exampleMode && !window.confirm('用本次输出替换上次的内容？')) return; setHistory([]); setBefore(after); compare(after, after); setExampleMode(false) }}
+      <button type="button" onClick={()=>{ if (!exampleMode && !window.confirm('用本次输出替换上次的内容？')) return; setHistory([]); setLogNames([logNames[1], logNames[1]]); setBefore(after); compare(after, after); setExampleMode(false) }}
         disabled={before===after}>将本次作为下次的参照</button>
       <small><kbd>Ctrl / ⌘</kbd> + <kbd>Enter</kbd> 对比</small>
     </div>
