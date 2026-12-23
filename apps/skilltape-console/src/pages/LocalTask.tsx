@@ -166,6 +166,11 @@ function Recount({rows}: {rows: Result['rows']}) {
   const field = useRef<HTMLInputElement>(null);
   const [index, setIndex] = useState(0);
   const [counts, setCounts] = useState<Map<string,number>>(() => new Map());
+  useEffect(() => {
+    const leave = () => sheet.current?.close();
+    window.addEventListener("hashchange", leave);
+    return () => window.removeEventListener("hashchange", leave);
+  }, []);
   const row = rows[index];
   const count = counts.get(row.item);
   function visit(i: number) {
