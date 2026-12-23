@@ -68,6 +68,51 @@ function App() {
   const [navigationOpen, setNavigationOpen] = useState(() => !compactNavigation.matches)
   const navigation = useRef<HTMLElement>(null)
   const [filter, setFilter] = useState('')
+  const pageSearch = useRef<HTMLInputElement>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    function findPage(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey || event.altKey ||
+          !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
+          document.querySelector('dialog[open], [aria-modal="true"]')) return
+      event.preventDefault()
+      if (!navigation.current?.contains(document.activeElement)) {
+        returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      }
+      focusNavigation.current = false
+      setNavigationOpen(true)
+      requestAnimationFrame(() => { pageSearch.current?.focus(); pageSearch.current?.select() })
+    }
+    window.addEventListener('keydown', findPage)
+    return () => window.removeEventListener('keydown', findPage)
+  }, [])
+  function browsePages(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+    const field = pageSearch.current
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      if (filter) { setFilter(''); field?.focus(); return }
+      setNavigationOpen(false)
+      const previous = returnFocus.current
+      returnFocus.current = null
+      if (previous?.isConnected) previous.focus()
+      else menuButton.current?.focus()
+      return
+    }
+    if (event.target !== field && !(event.target as HTMLElement).matches('.nav-link')) return
+    const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('nav a'))
+    const index = links.indexOf(event.target as HTMLAnchorElement)
+    if (event.key === 'Enter' && event.target === field && query && links.length) {
+      event.preventDefault()
+      if (links.length === 1) links[0]?.click()
+      else links[0]?.focus()
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const next = index + (event.key === 'ArrowDown' ? 1 : -1)
+      const destination = index < 0 && next < 0 ? links.at(-1) : links[next]
+      ;(destination ?? field)?.focus()
+    }
+  }
   const query = filter.trim().toLowerCase()
   const menuButton = useRef<HTMLButtonElement>(null)
   const focusNavigation = useRef(false)
@@ -93,7 +138,14 @@ function App() {
   const skillQuery = route.skillId && isSavedEvidenceId(route.skillId) ? '?skill=' + encodeURIComponent(route.skillId) : ''
 
   useEffect(() => {
-    const handleHashChange = () => setRoute(readRoute())
+    const handleHashChange = () => {
+      setRoute(readRoute())
+      if (navigation.current?.contains(document.activeElement)) {
+        setFilter('')
+        document.getElementById('main-content')?.focus()
+      }
+      returnFocus.current = null
+    }
     window.addEventListener('hashchange', handleHashChange)
     return () => window.removeEventListener('hashchange', handleHashChange)
   }, [])
@@ -105,12 +157,7 @@ function App() {
     }}>跳转到内容</a><div className="app-shell" data-navigation={navigationOpen ? "open" : "collapsed"}>
       <aside ref={navigation} className="sidebar" id="console-navigation" hidden={!navigationOpen}
         onClick={handleNavigation}
-        onKeyDown={event => {
-          if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
-          event.preventDefault()
-          setNavigationOpen(false)
-          menuButton.current?.focus()
-        }}>
+        onKeyDown={browsePages}>
         <a className="brand" href="#timeline" translate="no" onClick={protectDraftNavigation}>
           <img src={mark} width="32" height="32" alt="" />
           <span>
@@ -118,7 +165,10 @@ function App() {
             <small>本机工作台</small>
           </span>
         </a>
-        <input className="page-filter" type="search" aria-label="查找页面" placeholder="查找页面" value={filter} onChange={e=>setFilter(e.target.value)} />
+        <div className="page-lookup">
+          <input className="page-filter" ref={pageSearch} type="search" aria-label="查找页面" aria-keyshortcuts="Meta+k Control+k" placeholder="查找页面" value={filter} onChange={e=>setFilter(e.target.value)} />
+          {!filter && <kbd aria-hidden="true">{'__NATIVE_WORKSPACE__' in window ? '⌘ K' : 'Ctrl K'}</kbd>}
+        </div>
         <nav aria-label="控制台导航">
           <p className="nav-label">本机工具</p>
           <NavLink query={query} href="#compare" active={route.page === 'compare'} label="对比输出" />
@@ -133,6 +183,7 @@ function App() {
           <NavLink query={query} href="#deliveries" active={route.page === 'deliveries'} label="交付工作台" />
           <NavLink query={query} href={'#export' + skillQuery} active={route.page === 'export'} label="导出指南" />
         </nav>
+        {query && <p className="lookup-help" role="status">没有匹配的页面，按 Esc 清除搜索。</p>}
         <div className="sidebar-bottom">
           <div className="local-card">
             <div>

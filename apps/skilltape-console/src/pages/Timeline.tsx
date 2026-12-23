@@ -61,11 +61,26 @@ export function TimelinePage({ tapeId, tapeOffset = 0, eventOffset = 0 }: Timeli
         title="采集时间线"
         description="查看已记录的终端、文件和权限事件。"
       >
-        <EmptyState
-          title="暂无采集记录"
-          message="运行 skilltape capture，在此工作区创建首份脱敏采集记录。"
-        />
-        <p className="muted">桌面程序可从文件菜单打开已有工作区。先采集，再复核技能包、验证凭据和交付结果；查看记录不会重新执行流程。</p>
+        <div className="timeline-empty">
+          <div className="tape-illustration" aria-hidden="true">
+            <svg viewBox="0 0 140 98" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="5" y="9" width="130" height="81" rx="10" fill="currentColor" fillOpacity=".08"/>
+              <rect x="16" y="18" width="108" height="47" rx="6"/>
+              <path d="M20 89l8-15h84l8 15M58 42h24M62 38v8m8-8v8m8-8v8"/>
+              {[39,101].map(x=><g key={x}><circle cx={x} cy="42" r="14"/><circle cx={x} cy="42" r="7" strokeDasharray="4 3" strokeWidth="4"/></g>)}
+            </svg>
+          </div>
+          <div>
+            <h2>暂无采集记录</h2>
+            <p>{'__NATIVE_WORKSPACE__' in window && <>用 <kbd>⌘ O</kbd> 打开已有工作目录，或</>}运行 <code>skilltape capture</code> 创建第一份脱敏记录。</p>
+            <button type="button" className="tape-refresh" onClick={()=>setReload(value=>value+1)}>刷新时间线</button>
+          </div>
+        </div>
+        <h2 className="local-start-title">也可以直接使用本机工具</h2>
+        <div className="local-start">
+          <a href="#compare"><strong>对比两份日志</strong><span>拖入文件，逐段查看新增、删除和改写的行。</span></a>
+          <a href="#task"><strong>核对一张清单</strong><span>导入 CSV，找出差异并遮住数量重新点数。</span></a>
+        </div>
       </PageSection>
     )
   }
