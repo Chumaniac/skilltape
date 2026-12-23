@@ -225,7 +225,7 @@ body :is(button,[role=button])[aria-busy=true] {cursor:progress}
   scale:.98; transition-duration:75ms;
  }
  @keyframes reveal-surface {from{opacity:.5;translate:0 5px}}
- body :is(.desk-review,.desk-pair,.page-section,.result-banner,.error-panel,dialog[open]):not([hidden]) {animation:reveal-surface 200ms cubic-bezier(.18,.78,.25,1)}
+ body :is(.desk-review,.desk-pair,.result-banner,.error-panel,dialog[open]):not([hidden]) {animation:reveal-surface 200ms cubic-bezier(.18,.78,.25,1)}
 }
 @media (prefers-reduced-motion:reduce) {
  body :is(button, [role=button], .desk-run,button.primary,.primary-button) {transition:none}
@@ -249,7 +249,6 @@ dialog.recount {width:min(460px,94vw);padding:clamp(16px,4vw,28px);border:1px so
 .sidebar .page-lookup{position:relative;min-width:0}
 .sidebar .page-lookup .page-filter{color:#f1f3ef;background:#303937;border-color:#46514d}
 .sidebar .page-lookup .page-filter::placeholder,.sidebar .page-lookup kbd{color:#c0cac5}
-@media(prefers-reduced-motion:no-preference){body .page-section:not([hidden]){animation:none}}
 .page-lookup input.page-filter{margin:0;width:100%;font-size:14px;height:38px;background:var(--panel);color:var(--text);border:1px solid var(--line)}
 .page-lookup kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none}
 .sidebar nav:has(a)+.lookup-help,.sidebar nav:not(:has(a)){display:none}
