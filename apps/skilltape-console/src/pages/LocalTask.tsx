@@ -160,7 +160,58 @@ function firstInvalid(row:FormRow) {
   return -1;
 }
 
-export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
+// Recount totals independently of the search filter. Never mutate the source inventory.
+function Recount({rows}: {rows: Result['rows']}) {
+  const sheet = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const [index, setIndex] = useState(0);
+  const [counts, setCounts] = useState<Map<string,number>>(() => new Map());
+  const row = rows[index];
+  const count = counts.get(row.item);
+  function visit(i: number) {
+    setIndex(i);
+    requestAnimationFrame(() => { field.current?.focus(); field.current?.select(); });
+  }
+  function exportRecount() {
+    const output = ["物品,应有,原实收,复点,复点差异"];
+    for (const r of rows) {
+      const n = counts.get(r.item);
+      output.push([itemCell(r.item),r.expected,r.received,n,n === undefined ? "" : n-r.expected].join(","));
+    }
+    download(new Blob(["\uFEFF",output.join("\r\n"),"\r\n"], {type:"text/csv;charset=utf-8"}), "skilltape-recount.csv");
+  }
+  return <>
+    <button type="button" className="recount-start" aria-haspopup="dialog"
+      onClick={()=>{sheet.current?.showModal(); visit(index);}}>
+      {counts.size ? "继续复点" : "遮住数量，重新点数"} · {counts.size} / {rows.length}
+    </button>
+    <dialog className="recount" aria-labelledby="recount-title" ref={sheet} onKeyDown={e=>e.stopPropagation()}>
+      <header><strong id="recount-title">差异复点 · {index+1} / {rows.length}</strong>
+        <button type="button" onClick={()=>sheet.current?.close()}>返回结果</button></header>
+      <progress max={rows.length} value={counts.size} aria-label="复点进度" />
+      <p>逐项核实全部差异。复点记录仅留在本次结果中，重新计算前请下载。</p>
+      <h3>{row.item}</h3>
+      <form onSubmit={e=>{
+        e.preventDefault();
+        const n=field.current!.valueAsNumber;
+        if (!Number.isSafeInteger(n) || n < 0 || n > 1e12) return;
+        setCounts(previous=>new Map(previous).set(row.item, n));
+      }}>
+        <input key={row.item} ref={field} aria-label="复点数量" type="number" inputMode="numeric" min="0" max="1000000000000" step="1" required placeholder="实际数到了多少？" defaultValue={count ?? ""}/>
+        <button className="button-primary" type="submit">核对</button>
+      </form>
+      <output aria-live="polite">{count === undefined ? "核对后显示原始数量" :
+        "上次核对 · 应有 "+row.expected+" · 原实收 "+row.received+" · 复点 "+count+" · "+
+        (count===row.expected?"数量一致":(count<row.expected?"仍少 ":"仍多 ")+Math.abs(count-row.expected))}</output>
+      <footer><button type="button" disabled={!index} onClick={()=>visit(index-1)}>上一项</button>
+        <button type="button" disabled={index+1===rows.length} onClick={()=>visit(index+1)}>下一项</button>
+        <button type="button" disabled={!counts.size} onClick={exportRecount}>下载复点表</button></footer>
+    </dialog>
+  </>;
+}
+
+export function LocalTaskPage({ emptyArt, showExampleResult = false }: { emptyArt?: string; showExampleResult?: boolean }) {
+  const [recountSession, setRecountSession] = useState(0);
   const [editPage, setEditPage] = useState(0);
   const [resultPage, setResultPage] = useState(0);
   const [query, setQuery] = useState("");
@@ -177,7 +228,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
     [formRows, setFormRows] = useState<FormRow[]>(() => formRowsFor(example)),
     [jsonMode, setJsonMode] = useState(false),
     [scope, setScope] = useState<"all" | "differences" | "short" | "over" | "equal">("all"),
-    [calculation, setCalculation] = useState<{input:Request; result:Result; id?:string} | null>(null),
+    [calculation, setCalculation] = useState<{input:Request; result:Result; id?:string} | null>(()=>showExampleResult ? {input:example, result:reconcile(example)} : null),
     [message, setMessage] = useState(storageError),
     [csv, setCsv] = useState<(ReturnType<typeof previewReconciliationCsv> & { name: string }) | null>(null),
     [csvError, setCsvError] = useState(""),
@@ -185,7 +236,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
     [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false),
     [unsaved, setUnsaved] = useState(false),
-    [view, setView] = useState<'input' | 'result' | 'history'>('input'),
+    [view, setView] = useState<'input' | 'result' | 'history'>(showExampleResult ? 'result' : 'input'),
     generation = useRef(0),
     csvGeneration = useRef(0);
   const result = calculation?.result;
@@ -569,6 +620,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
                   ))}
                 </ul>
               </div>
+              {!!differenceCount && <Recount key={recountSession} rows={groups.differences} />}
               <div className="task-table-toolbar">
                 <input id="task-search" type="search" placeholder="搜索物品" maxLength={128}
                   aria-label="搜索核对结果" aria-keyshortcuts="Control+k Meta+k" title="Ctrl/⌘ + K"
@@ -681,6 +733,7 @@ export function LocalTaskPage({ emptyArt }: { emptyArt?: string }) {
                     resetPages();
                     setFormRows(formRowsFor(item.input));
                     setJsonMode(false);
+                    setRecountSession(previous=>previous+1);
                     setCalculation(item);
                     setFailed(false);
                     setUnsaved(false);

@@ -66,7 +66,7 @@ function Workspace() {
     </nav>
     <div hidden={sheet}><OutputDesk /></div>
     <div hidden={!sheet}>
-    <LocalTaskPage emptyArt={cassette} />
+    <LocalTaskPage emptyArt={cassette} showExampleResult={new URLSearchParams(location.search).get('case') === 'recount'} />
     <section className="trial-guide" aria-label="SkillTape 使用说明">
       <p><strong>在电脑上重复核对</strong>苹果芯片 Mac 可下载桌面应用。Windows、macOS 和 Linux 提供命令行工具，重放仅支持 macOS 和 Linux。</p>
       <details>
