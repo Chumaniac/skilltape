@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.17 — 2026-12-23
+
+- Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.
+- Open, drop or swap logs in the comparison view and recount inventory without exposing expected quantities.
+- Remember window size and zoom on macOS and restore focus when the workspace opens.
+
 ## 0.5.16 — 2026-12-23
 
 - Highlight matching text in output comparisons and select a change from either line-number column.

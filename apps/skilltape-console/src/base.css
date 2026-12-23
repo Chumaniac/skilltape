@@ -251,7 +251,7 @@ tbody code {
 :is(button, .button, .action) > svg { pointer-events: none; flex-shrink: 0; }
 @media (prefers-reduced-motion:no-preference) {
   @keyframes enter-content { from { opacity: .45; translate: 0 4px; } }
-  :is(.main-content > section,.desk-review,.desk-editor,.console-start-guide[open] ol):not([hidden]) { animation: enter-content 180ms ease-out; }
+  :is(.desk-review,.desk-editor,.console-start-guide[open] ol):not([hidden]) { animation: enter-content 180ms ease-out; }
 }
 @media (prefers-reduced-motion:reduce) {
   :is(button, [role=button], .button, .action) { transition: none; }

@@ -940,7 +940,4 @@
 .main-content tr:hover td{background-color:var(--ui-hover)}
 .main-shell .topbar {backdrop-filter:none}
 
-@media(prefers-reduced-motion:no-preference) {
- .main-content > section:first-child,.main-content > article:first-child,.nav-link[aria-current=page] {animation:reveal-surface .2s ease-out}
-}
 .sidebar .page-filter:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 13%,transparent)}
