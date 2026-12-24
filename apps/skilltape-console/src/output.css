@@ -239,3 +239,15 @@
  .output-desk .short-map button{min-height:42px}
 }
 
+
+.output-desk .review-progress .review-pin[aria-pressed=true],
+.output-desk .diff-row[data-pinned=true] .line-cursor { color:#ffe3a7; box-shadow:inset 3px 0 #f1bc62; background:#66492166 }
+.output-desk .pin-strip { flex-basis:100%; display:flex; align-items:center; flex-wrap:wrap; gap:8px; border-top:1px solid var(--desk-stroke); padding-top:9px }
+.pin-strip strong { color:#ffdc92; margin-right:4px; font-variant-numeric:tabular-nums }
+.pin-strip small { color:var(--desk-title); font-size:12px }
+.pin-jumps { display:flex; gap:5px }
+@media(max-width:720px) {
+ .output-desk .review-progress progress {flex-basis:52%}
+ .output-desk .review-progress .pin-strip {gap:6px}
+ .pin-strip small {flex:1 1 110px}
+}

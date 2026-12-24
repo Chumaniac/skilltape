@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.2 — 2026-12-24
+
+- Mark differences for follow-up on desktop and in the browser. Jump between markers and export the selected line numbers without including log contents.
+- Keep the comparison and reading progress when switching tools. Comparing a different pair of logs clears the markers.
+
 ## 0.6.1 — 2026-12-24
 
 - Jump to changes by line number in short logs. Mark each difference as read and move to the next unread change on desktop and in the browser. Starting a new comparison clears the reading progress.

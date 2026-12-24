@@ -65,6 +65,9 @@ const compactNavigation = window.matchMedia('(max-width: 720px)')
 
 function App() {
   const [route, setRoute] = useState<RouteState>(readRoute)
+  // Keep one bounded in-memory comparison when switching tools, as in the browser edition.
+  const [hasComparison, setHasComparison] = useState(route.page === 'compare')
+  useEffect(() => { if (route.page === 'compare') setHasComparison(true) }, [route.page])
   const [navigationOpen, setNavigationOpen] = useState(() => !compactNavigation.matches)
   const navigation = useRef<HTMLElement>(null)
   const [filter, setFilter] = useState('')
@@ -221,10 +224,14 @@ function App() {
             <p>浏览记录不会执行命令。数量核对只计算清单里的差异。</p>
           </details>}
 
+          {(route.page === 'compare' || hasComparison) && <div hidden={route.page !== 'compare'}>
+            <RenderBoundary>
+              <Suspense fallback={<PageLoading label="正在打开对比…" />}><OutputDesk /></Suspense>
+            </RenderBoundary>
+          </div>}
           <RenderBoundary key={route.page}>
             <Suspense fallback={<PageLoading label="正在打开工作台…" />}>
               {route.page === 'not-found' ? <section className="page-section"><header className="page-heading"><div><h1>页面不存在</h1><p className="page-description">此链接没有对应的控制台页面，请从导航选择功能或返回采集记录。</p></div></header><p><a className="button" href="#timeline">打开采集时间线</a></p></section> : null}
-              {route.page === 'compare' ? <OutputDesk /> : null}
               {route.page === 'task' ? <LocalTaskPage /> : null}
               {route.page === 'batch' ? <BatchReviewPage /> : null}
               {route.page === 'deliveries' ? <DeliveriesPage deliveryId={route.deliveryId} offset={route.deliveryOffset} /> : null}
@@ -250,7 +257,8 @@ function App() {
 function protectDraftNavigation(event: React.MouseEvent<HTMLAnchorElement>) {
   if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (event.currentTarget.hash === window.location.hash || (readRoute().page === 'task' && event.currentTarget.hash === '#task')) return
-  const leaving = new Event('beforeunload', { cancelable: true })
+  // The comparison stays mounted. Only the task editor is discarded on a route change.
+  const leaving = new Event('skilltape:leave-task', { cancelable: true })
   if (!window.dispatchEvent(leaving) && !window.confirm("放弃未保存的本地计算并打开其他页面？")) event.preventDefault()
 }
 
