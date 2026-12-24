@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,15 +42,15 @@ jobs:
           # Keep the existing required-check identifier; this is NOT the host OS.
           # macOS 14 retired: https://github.blog/changelog/2026-10-01-github-actions-macos-14-runner-image-retirement/
           - context: macos-14
-            runner: macos-15
+            runner: macos-26
     runs-on: ${{ matrix.runner }}
     steps:
-      - name: Record actual macOS 15 runner (legacy required-check identifier)
-        if: matrix.runner == 'macos-15'
+      - name: Record actual macOS 26 runner (legacy required-check identifier)
+        if: runner.os == 'macOS'
         run: |
           sw_vers
           uname -m
-          test "$(sw_vers -productVersion | cut -d. -f1)" = "15"
+          test "$(sw_vers -productVersion | cut -d. -f1)" = "26"
           test "$(uname -m)" = "arm64"
 
       - name: Check out repository
@@ -95,7 +96,7 @@ jobs:
             /bin/true
 
       - name: Check macOS replay sandbox
-        if: matrix.runner == 'macos-15'
+        if: runner.os == 'macOS'
         run: |
           test -x /usr/bin/sandbox-exec
           /usr/bin/sandbox-exec -p '(version 1) (import "system.sb") (allow process-exec)' /usr/bin/true
