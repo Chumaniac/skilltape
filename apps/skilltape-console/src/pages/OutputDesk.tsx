@@ -71,6 +71,17 @@ export function OutputDesk() {
   const [inline, setInline] = useState(false)
   const [offset, setOffset] = useState(0)
   const [index, setIndex] = useState(0)
+  // One byte per change. A fresh comparison invalidates line identities.
+  const [review, setReview] = useState(() => ({ flags: new Uint8Array(runs.length), count: 0 }))
+  function markCurrent() {
+    const flags = review.flags.slice()
+    flags[index] ^= 1
+    setReview({ flags, count: review.count + (flags[index] ? 1 : -1) })
+  }
+  function nextPending() {
+    const next = review.flags.indexOf(0, index + 1)
+    go(next < 0 ? review.flags.indexOf(0) : next)
+  }
   const [jumpError, setJumpError] = useState('')
   const [nearby, setNearby] = useState(-1)
   function resetJump() {
@@ -174,6 +185,7 @@ export function OutputDesk() {
       '原差异已变动或重复，已显示' + (firstHit !== undefined ? '首个匹配' : '第一处差异'))
     resetJump()
     setComparison(next)
+    setReview({ flags: new Uint8Array(next.lines.length), count: 0 })
     setEditing(false)
     setOffset(Math.max(0, (changedOnly ? target : (next.lines[target]?.number ?? 1) - 1) - 3))
     searchAnchor.current = keyword ? target : null
@@ -470,6 +482,14 @@ export function OutputDesk() {
               {name} <b>{positions.length}</b>
             </button>)}
         </div>
+        {runs.length > 1 && rows.length <= 12 && <div className="short-map" role="group" aria-label="按原文行号跳到差异">
+          {runs.map((entry,i) => {
+            const row = rows[entry.number-1]
+            const label = row.right === undefined ? '上次 ' + (row.left!+1) : '本次 ' + (row.right+1)
+            return <button type="button" key={i} aria-pressed={i === index} onClick={() => go(i)}
+              title={'定位到' + label + ' 行'}>{review.flags[i] ? '✓ ' : ''}{label} 行</button>
+          })}
+        </div>}
         {rows.length > 12 && runs.length > 1 && <div className="change-map">
           <svg aria-hidden="true" viewBox="-1 0 162 30" preserveAspectRatio="none">
             <path className="map-base" d="M0 6H160 M0 16H160 M0 26H160"/>
@@ -486,6 +506,17 @@ export function OutputDesk() {
             onChange={event=>seekLine(event.currentTarget.valueAsNumber)} />
         </div>}
       </div>}
+      {change && !dirty && <div className="review-progress">
+        <span aria-live="polite">{review.count === runs.length ? '全部已读' : '已读 ' + review.count + ' / ' + runs.length}</span>
+        <progress aria-label="本次差异阅读进度" value={review.count} max={runs.length}/>
+        {visible.includes(change.number - 1)
+          ? <button type="button" aria-pressed={!!review.flags[index]} onClick={markCurrent}>
+              {review.flags[index] ? '✓ 已读 · 撤销' : '标为已读'}
+            </button>
+          : <button type="button" onClick={() => go(index)}>回到选中行</button>}
+        <button type="button" disabled={review.count === runs.length} onClick={nextPending}
+          title="在所有差异中循环定位，不限搜索结果">下一处未读 →</button>
+      </div>}
       <div className={'diff-table' + (inline ? ' inline' : '')}>
         <div className="diff-labels"><strong>−　上次输出</strong><strong>+　本次输出</strong></div>
         {visible.map(i => {
@@ -499,7 +530,7 @@ export function OutputDesk() {
             return <button className="line-cursor" type="button" aria-label={'选中' + side + '第 ' + label + ' 行差异'}
               aria-pressed={change?.number === i + 1} onClick={() => seekLine(i + 1, true)}>{label} {side === '上次' ? '−' : '+'}</button>
           }
-          return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1}>
+          return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1} data-read={change?.number === i + 1 && !!review.flags[index]}>
             <div>{gutter(row.left,'上次')}<code>{same ? display(old) : changedText(old,current,scope === 'after' ? '' : keyword)}</code></div>
             <div>{gutter(row.right,'本次')}<code>{same ? display(current) : changedText(current,old,scope === 'before' ? '' : keyword)}</code></div>
           </div>
