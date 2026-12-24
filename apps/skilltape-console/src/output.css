@@ -216,3 +216,26 @@
  .output-desk .desk-review {overflow:clip}
  .output-desk .desk-review>div:first-child {position:sticky;top:0;z-index:3;background:var(--desk-toolbar,#252830)}
 }
+
+
+.output-desk .desk-review .review-progress {order:3;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 20px;border-block:1px solid var(--desk-stroke);color:var(--desk-title);font-size:13px;font-variant-numeric:tabular-nums;background:var(--desk-halo)}
+.review-progress progress {appearance:none;flex:1;min-width:36px;height:5px;border:0;border-radius:8px;overflow:hidden;background:var(--desk-stroke);accent-color:#85dabb}
+.review-progress progress::-webkit-progress-bar {background:var(--desk-stroke)}
+.review-progress progress::-webkit-progress-value {background:#85dabb}
+.output-desk .review-progress button[aria-pressed=true] {color:#9ce4c9;border-color:#5c977f;background:#22564355}
+.output-desk .diff-row[data-read=true] .line-cursor {color:#a9edd5;box-shadow:inset 3px 0 #85dabb}
+
+
+
+.output-desk .short-map {display:flex;align-items:center;gap:7px;min-width:0;flex:1 1 190px;overflow-x:auto;scrollbar-width:thin;padding:3px}
+.output-desk .short-map button {flex:none;white-space:nowrap;font:12px/1.6 ui-monospace,monospace}
+.output-desk .short-map button[aria-pressed=true] {box-shadow:inset 0 -2px var(--desk-cursor);color:var(--desk-cursor);background:var(--desk-halo)}
+.output-desk .desk-review .review-progress>span {color:var(--desk-title);font-size:13px;margin:0}
+@media(max-width:720px){
+ .output-desk .desk-review .review-progress {order:0;padding:8px 12px;gap:7px}
+ .output-desk .desk-review .review-progress>span {font-size:12px}
+ .output-desk .review-progress progress {flex:1 0 26px}
+ .output-desk .desk-review .review-progress button {font-size:12px;min-height:42px;flex:0 1 auto;padding-inline:7px}
+ .output-desk .short-map button{min-height:42px}
+}
+
