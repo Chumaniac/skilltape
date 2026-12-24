@@ -8,22 +8,22 @@
 
 Turn a real local workflow into a reviewable Agent Skill you can replay and verify before you share it.
 
-**Beta** · [Release notes](https://github.com/Chumaniac/skilltape/releases/tag/v0.6.1)
+**Beta** · [Release notes](https://github.com/Chumaniac/skilltape/releases/tag/v0.6.2)
 
 **[Compare two logs](https://chumaniac.github.io/skilltape/#compare)** · [Try the inventory example](https://chumaniac.github.io/skilltape/#inventory) · [Record a command locally](docs/guides/quickstart.md)
 
 Select **编辑原文** (Edit text), paste both logs, then select **对比输出** (Compare output). Use Back and Forward to switch between the log and inventory tools without losing edits. Text stays on the page. Share the line numbers of matching changes without including log text or search terms. Jump to a change using the original line number in either output. Full JSON reports still include both sides of each change.
 
-## Downloads · v0.6.1
+## Downloads · v0.6.2
 
 | System | Download |
 | --- | --- |
-| Windows x64 | [Desktop · ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/skilltape-app-v0.6.1-x86_64-pc-windows-msvc.zip) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/skilltape-v0.6.1-x86_64-pc-windows-msvc.zip) |
-| macOS · Apple silicon | [App](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/skilltape-app-v0.6.1-aarch64-apple-darwin.zip) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/skilltape-v0.6.1-aarch64-apple-darwin.tar.gz) |
-| macOS · Intel | [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/skilltape-v0.6.1-x86_64-apple-darwin.tar.gz) |
-| Linux x64 | [Desktop · DEB](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/skilltape-app-v0.6.1-x86_64-unknown-linux-gnu.deb) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/skilltape-v0.6.1-x86_64-unknown-linux-gnu.tar.gz) |
+| Windows x64 | [Desktop · ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/skilltape-app-v0.6.2-x86_64-pc-windows-msvc.zip) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/skilltape-v0.6.2-x86_64-pc-windows-msvc.zip) |
+| macOS · Apple silicon | [App](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/skilltape-app-v0.6.2-aarch64-apple-darwin.zip) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/skilltape-v0.6.2-aarch64-apple-darwin.tar.gz) |
+| macOS · Intel | [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/skilltape-v0.6.2-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [Desktop · DEB](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/skilltape-app-v0.6.2-x86_64-unknown-linux-gnu.deb) · [CLI](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/skilltape-v0.6.2-x86_64-unknown-linux-gnu.tar.gz) |
 
-Windows supports recording, compiling, checking and exporting. Replay and verification require macOS or Linux. [Installation](docs/guides/installation.md) · [Checksums](https://github.com/Chumaniac/skilltape/releases/download/v0.6.1/checksums.txt)
+Windows supports recording, compiling, checking and exporting. Replay and verification require macOS or Linux. [Installation](docs/guides/installation.md) · [Checksums](https://github.com/Chumaniac/skilltape/releases/download/v0.6.2/checksums.txt)
 
 [![SkillTape inventory example](docs/preview/online.png)](https://chumaniac.github.io/skilltape/#inventory)
 
@@ -42,7 +42,7 @@ Windows supports recording, compiling, checking and exporting. Replay and verifi
 No account, API key or environment variable is needed.
 
 1. Fill in quantities on the [online page](https://chumaniac.github.io/skilltape/#inventory), export the task input, and save the downloaded file as `request.json`.
-2. On macOS or Linux, follow the [installation guide](docs/guides/installation.md) for the [v0.6.1 CLI](https://github.com/Chumaniac/skilltape/releases/tag/v0.6.1). On Windows, [create and export a Skill](docs/guides/quickstart.md#windows-create-and-export-a-skill) instead. Replay is unavailable on Windows.
+2. On macOS or Linux, follow the [installation guide](docs/guides/installation.md) for the [v0.6.2 CLI](https://github.com/Chumaniac/skilltape/releases/tag/v0.6.2). On Windows, [create and export a Skill](docs/guides/quickstart.md#windows-create-and-export-a-skill) instead. Replay is unavailable on Windows.
 3. Check your Downloads folder. If your browser used a different filename or folder, replace the path after `--request`.
 
 ```sh

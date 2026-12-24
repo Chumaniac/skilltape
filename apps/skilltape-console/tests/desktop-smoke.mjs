@@ -76,7 +76,15 @@ try {
   await expect(page.locator('.change-search input')).toBeVisible()
   await instance.evaluate(({dialog}) => { dialog.showMessageBoxSync = () => 1 })
   await page.locator('.page-filter').fill('')
-  page.once('dialog', d => d.accept())
+  // Switching tools keeps the comparison. An unexpected discard dialog
+  // must not be accepted here or leak into the later window close.
+  const pin = page.locator('.review-pin')
+  await pin.click()
+  await page.locator('nav a[href="#task"]').click()
+  await expect(page.locator('.output-desk')).toBeHidden()
+  await page.locator('nav a[href="#compare"]').click()
+  await expect(pin).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.change-search input')).toBeVisible()
   await page.locator('nav a[href="#task"]').click()
   await page.getByRole('button',{name:'计算差异', exact:true}).click()
   await page.locator('[data-desktop-save]').waitFor()

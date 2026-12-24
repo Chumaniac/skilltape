@@ -73,6 +73,25 @@ export function OutputDesk() {
   const [index, setIndex] = useState(0)
   // One byte per change. A fresh comparison invalidates line identities.
   const [review, setReview] = useState(() => ({ flags: new Uint8Array(runs.length), count: 0 }))
+  // Review pins are scoped to this pair of logs, never written to storage.
+  const [pins, setPins] = useState<number[]>([])
+  function insertionPoint(target: number) {
+    let low = 0, high = pins.length
+    while (low < high) {
+      const mid = (low + high) >>> 1
+      if (pins[mid] < target) low = mid + 1
+      else high = mid
+    }
+    return low
+  }
+  const pinPosition = insertionPoint(index)
+  const pinned = pins[pinPosition] === index
+  function togglePin() {
+    const next = pins.slice()
+    if (pinned) next.splice(pinPosition, 1)
+    else next.splice(pinPosition, 0, index)
+    setPins(next)
+  }
   function markCurrent() {
     const flags = review.flags.slice()
     flags[index] ^= 1
@@ -172,6 +191,14 @@ export function OutputDesk() {
   function compare(left: string, right: string) {
     reads.current[0]++
     reads.current[1]++
+    if (left === a.join('\n') && right === b.join('\n')) {
+      setDirty(false)
+      setEditing(false)
+      go(index)
+      setReturnHint('两份原文未变，已保留阅读进度和标记')
+      return
+    }
+    setPins([])
     const next = alignedOutput(left, right)
     // A row number is not an identity. Only restore an unambiguous pair.
     const anchor = runs[index]
@@ -205,11 +232,11 @@ export function OutputDesk() {
     compare(recording, next)
   }
   useEffect(() => {
-    if (exampleMode) return
+    if (exampleMode && !pins.length) return
     function protect(event: BeforeUnloadEvent) { event.preventDefault() }
     window.addEventListener('beforeunload', protect)
     return () => window.removeEventListener('beforeunload', protect)
-  }, [exampleMode])
+  }, [exampleMode, pins.length > 0])
   const change = runs[index]
   // Pre-index categories once, so moving the cursor never scans the entire diff.
   const categories = useMemo(() => {
@@ -487,7 +514,7 @@ export function OutputDesk() {
             const row = rows[entry.number-1]
             const label = row.right === undefined ? '上次 ' + (row.left!+1) : '本次 ' + (row.right+1)
             return <button type="button" key={i} aria-pressed={i === index} onClick={() => go(i)}
-              title={'定位到' + label + ' 行'}>{review.flags[i] ? '✓ ' : ''}{label} 行</button>
+              title={'定位到' + label + ' 行'}>{pins.includes(i) ? '★ ' : ''}{review.flags[i] ? '✓ ' : ''}{label} 行</button>
           })}
         </div>}
         {rows.length > 12 && runs.length > 1 && <div className="change-map">
@@ -516,6 +543,18 @@ export function OutputDesk() {
           : <button type="button" onClick={() => go(index)}>回到选中行</button>}
         <button type="button" disabled={review.count === runs.length} onClick={nextPending}
           title="在所有差异中循环定位，不限搜索结果">下一处未读 →</button>
+        {visible.includes(change.number - 1) && <button type="button" className="review-pin" aria-pressed={pinned}
+          onClick={togglePin} title="单独标出需要和同事确认的行，重新对比不同内容时清空">{pinned ? '★ 移出待核对' : '☆ 待核对'}</button>}
+        {pins.length > 0 && <div className="pin-strip" role="group" aria-label="已标记的差异">
+          <strong role="status">待核对 {pins.length} 处</strong>
+          <div className="pin-jumps">
+            <button type="button" disabled={pinned && pins.length === 1} onClick={() => go(pins[(pinPosition + pins.length - 1) % pins.length])}>← 上一标记</button>
+            <button type="button" disabled={pinned && pins.length === 1} onClick={() => go(pins[(pinPosition + Number(pinned)) % pins.length])}>下一标记 →</button>
+          </div>
+          <button type="button" title="仅包含两侧行号，不含日志正文和文件名"
+            onClick={() => download(lineIndex(comparison, pins), 'skilltape-review-lines.json')}>导出标记行号 ↓</button>
+          <small>不含原文 · 更换日志后清空</small>
+        </div>}
       </div>}
       <div className={'diff-table' + (inline ? ' inline' : '')}>
         <div className="diff-labels"><strong>−　上次输出</strong><strong>+　本次输出</strong></div>
@@ -524,13 +563,16 @@ export function OutputDesk() {
           const old = row.left === undefined ? undefined : a[row.left]
           const current = row.right === undefined ? undefined : b[row.right]
           const same = old === current
+          const rowIndex = same ? -1 : row.left !== undefined
+            ? findChange(comparison, 'left', row.left + 1)
+            : findChange(comparison, 'right', row.right! + 1)
           const gutter = (number: number | undefined, side: string) => {
             const label = number === undefined ? '·' : number + 1
             if (same || number === undefined) return <small>{label}</small>
             return <button className="line-cursor" type="button" aria-label={'选中' + side + '第 ' + label + ' 行差异'}
               aria-pressed={change?.number === i + 1} onClick={() => seekLine(i + 1, true)}>{label} {side === '上次' ? '−' : '+'}</button>
           }
-          return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1} data-read={change?.number === i + 1 && !!review.flags[index]}>
+          return <div key={i} className={same ? 'diff-row same' : 'diff-row changed'} data-current={change?.number === i + 1} data-read={!!review.flags[rowIndex]} data-pinned={pins[insertionPoint(rowIndex)] === rowIndex}>
             <div>{gutter(row.left,'上次')}<code>{same ? display(old) : changedText(old,current,scope === 'after' ? '' : keyword)}</code></div>
             <div>{gutter(row.right,'本次')}<code>{same ? display(current) : changedText(current,old,scope === 'before' ? '' : keyword)}</code></div>
           </div>

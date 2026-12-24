@@ -262,8 +262,13 @@ export function LocalTaskPage({ emptyArt, showExampleResult = false }: { emptyAr
   }
   useEffect(() => {
     const protect = (event: BeforeUnloadEvent) => { if (unsaved) { event.preventDefault(); event.returnValue = ""; } };
+    const leaveTask = (event: Event) => { if (unsaved) event.preventDefault(); };
     window.addEventListener("beforeunload", protect);
-    return () => window.removeEventListener("beforeunload", protect);
+    window.addEventListener("skilltape:leave-task", leaveTask);
+    return () => {
+      window.removeEventListener("beforeunload", protect);
+      window.removeEventListener("skilltape:leave-task", leaveTask);
+    };
   }, [unsaved]);
   useEffect(() => () => { generation.current += 1; csvGeneration.current += 1; }, []);
   async function loadCsv(file?: File) {
