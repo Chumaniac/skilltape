@@ -142,14 +142,17 @@ function openWindow() {
   })
   const web = win.webContents
   session.defaultSession.protocol.handle('skilltape', request => serve(request, backend))
-  session.defaultSession.setPermissionRequestHandler((_web, _permission, callback) => callback(false))
-  session.defaultSession.setPermissionCheckHandler(() => false)
+  // The copy buttons need plain-text writes. Never grant clipboard reads or device access.
+  const allowCopy = (source, permission) => source === web && permission === 'clipboard-sanitized-write' &&
+    web.getURL().startsWith('skilltape://desktop/')
+  session.defaultSession.setPermissionRequestHandler((source, permission, callback) => callback(allowCopy(source, permission)))
+  session.defaultSession.setPermissionCheckHandler(allowCopy)
   session.defaultSession.on('will-download', (event, item, source) => {
     if (source !== web || !item.getURL().startsWith('blob:skilltape://desktop/')) return event.preventDefault()
     item.setSaveDialogOptions({title: '保存文件', defaultPath: join(app.getPath('downloads'), basename(item.getFilename()))})
   })
   web.setWindowOpenHandler(({url}) => {
-    if (url.startsWith('https://github.com/Chumaniac/skilltape')) shell.openExternal(url)
+    if (/^https:\/\/github\.com\/Chumaniac\/skilltape(?:[#/?]|$)/.test(url)) shell.openExternal(url)
     return {action: 'deny'}
   })
   web.on('will-navigate', (event, url) => {

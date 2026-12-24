@@ -104,7 +104,7 @@ def build(binary_dir, output):
         (app / "package.json").write_text(json.dumps({
             "name": "skilltape", "productName": "SkillTape", "main": "main.cjs", "version": version
         }), encoding="utf-8")
-        subprocess.run(["node", SHELL / "brand.mjs", folder, version], check=True)
+        subprocess.run(["node", SHELL / "brand.mjs"], cwd=folder, check=True)
         identity.update(target=target, electron=ELECTRON, electronSha256=digest,
                         files={p.relative_to(folder).as_posix(): file_digest(p)
                                for p in folder.rglob("*") if p.is_file()})

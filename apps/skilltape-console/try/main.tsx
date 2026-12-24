@@ -68,7 +68,7 @@ function Workspace() {
     <div hidden={!sheet}>
     <LocalTaskPage emptyArt={cassette} showExampleResult={new URLSearchParams(location.search).get('case') === 'recount'} />
     <section className="trial-guide" aria-label="SkillTape 使用说明">
-      <p><strong>在电脑上重复核对</strong>苹果芯片 Mac 可下载桌面应用。Windows、macOS 和 Linux 提供命令行工具，重放仅支持 macOS 和 Linux。</p>
+      <p><strong>在电脑上重复核对</strong>Windows、Apple 芯片 Mac 和 Ubuntu 24.04 均可下载桌面应用，保存核对记录后，下次打开还能继续查看。重放命令需要 macOS 或 Linux。</p>
       <details>
         <summary>在电脑上复用清单</summary>
         <ol>

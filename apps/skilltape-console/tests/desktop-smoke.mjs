@@ -11,7 +11,7 @@ const [binary, devApp] = process.argv.slice(2)
 const root = await mkdtemp(join(tmpdir(), 'SkillTape desktop '))
 const profile = join(root, 'profile')
 const directory = join(root, '工作记录 01')
-const evidence = resolve(process.env.DESKTOP_EVIDENCE || 'desktop-evidence')
+const evidence = resolve('desktop-evidence')
 await mkdir(evidence, {recursive: true})
 await mkdir(directory)
 let instance, page
@@ -48,7 +48,8 @@ async function close() {
 }
 try {
   await open()
-  await page.screenshot({path:join(evidence,'timeline.png')})
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  await page.screenshot({path:join(evidence,'timeline.png'), animations: 'disabled'})
   await instance.evaluate(({dialog}, path) => {
     dialog.showOpenDialog = async () => ({canceled: false, filePaths: [path]})
   }, directory)
@@ -66,7 +67,7 @@ try {
   await page.locator('.output-desk textarea').last().fill('before\nerror 2')
   await page.locator('.desk-run').click()
   await page.locator('.change-search input').waitFor()
-  await page.screenshot({path:join(evidence,'compare.png')})
+  await page.screenshot({path:join(evidence,'compare.png'), animations: 'disabled'})
   await instance.evaluate(({dialog}) => {
     dialog.showMessageBoxSync = () => { globalThis.rejectedSwitch = true; return 0 }
   })
