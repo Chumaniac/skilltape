@@ -39,3 +39,7 @@ SkillTape 的桌面应用和命令行工具在本仓库一起维护。[当前下
 
 - [初版](https://github.com/Chumaniac/skilltape/releases/tag/user-2026.11.11)
 - [中文界面版](https://github.com/Chumaniac/skilltape/releases/tag/user-2026.11.11-zh)
+
+## Windows and Linux
+
+The Electron host in `shell/` loads the same production UI and read-only Rust API as the Swift app. It accepts only the port announced by its own child. A sandboxed renderer has a stable app origin for persistent calculations and no Node or filesystem bridge. The child exits on control-pipe EOF, including after a host crash. Workspace selection and export use the system dialogs. See [build steps](../docs/build.md) and the [desktop installation guide](../docs/guides/installation.md).

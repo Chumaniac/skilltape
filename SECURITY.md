@@ -5,6 +5,10 @@ boundary. Its security goal is to constrain file, process, network, and
 environment access while recording and replaying Agent Skills locally, and to
 keep Tapes, Receipts, logs, and exports free of plaintext secrets.
 
+## Desktop applications
+
+On Windows and Linux the renderer is sandboxed with context isolation. The desktop host proxies read-only requests to the bundled API on a private loopback port. The host never accepts a workspace path from the page. The browser sandbox and the command execution sandbox are separate. Windows replay and verification remain disabled. Logs and saved calculations can contain sensitive input. Export only what you intend to share.
+
 ## Threat model and boundary
 
 SkillTape protects:

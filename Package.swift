@@ -9,7 +9,7 @@ let package = Package(
         .executableTarget(
             name: "SkillTapeDesktopHost",
             path: "desktop",
-            exclude: ["README.md", "app.json", "build_app.py", "tests"]
+            exclude: ["README.md", "app.json", "build_app.py", "tests", "shell"]
         )
     ]
 )

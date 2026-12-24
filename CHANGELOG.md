@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.0 — 2026-12-24
+
+- Open SkillTape in its own desktop window on Windows x64 and Linux amd64. The new hosts share the Mac timeline, log comparison and inventory workspace.
+- Pick a workspace from the timeline, save calculations, export tables and resume with the previous zoom and window size. Confirm before discarding unsaved edits.
+- Keep the standalone command-line archives available. Windows replay and verification remain unavailable.
+
 ## 0.5.17 — 2026-12-23
 
 - Start a log comparison or a quantity check from an empty timeline. Use Command or Control + K to find a tool and keep unsaved edits when cancelling navigation.

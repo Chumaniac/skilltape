@@ -87,7 +87,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
           - os: macos-15-intel
             target: x86_64-apple-darwin
@@ -192,6 +192,40 @@ jobs:
           mv -- "${dirs[0]}" unpacked/console-test
           cmd=(node apps/skilltape-console/tests/archive-smoke.mjs)
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${cmd[@]}"; else "${cmd[@]}"; fi
+      - name: Build Windows or Linux desktop application
+        if: runner.os == 'Windows' || runner.os == 'Linux'
+        id: desktop
+        shell: bash
+        run: |
+          npm ci --prefix desktop/shell --ignore-scripts
+          archive="$(python scripts/package_desktop.py --binary-dir "target/${{ matrix.target }}/release" --output-dir release | tr -d '\r')"
+          test -f "$archive"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          bash desktop/shell/check-package.sh "$archive"
+
+      - name: Generate desktop SPDX SBOM
+        if: steps.desktop.outputs.archive
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
+        with:
+          file: ${{ steps.desktop.outputs.archive }}
+          format: spdx-json
+          output-file: ${{ steps.desktop.outputs.archive }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Attest desktop application provenance
+        if: steps.desktop.outputs.archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ steps.desktop.outputs.archive }}
+
+      - name: Attest desktop application SBOM
+        if: steps.desktop.outputs.archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ steps.desktop.outputs.archive }}
+          sbom-path: ${{ steps.desktop.outputs.archive }}.spdx.json
+
       - name: Save native console evidence
         if: always() && (runner.os == 'Windows' || runner.os == 'Linux')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -253,6 +287,11 @@ jobs:
         working-directory: release-assets
         shell: bash
         run: |
+          version="${{ needs.prepare.outputs.version }}"
+          for file in "skilltape-app-v$version-x86_64-pc-windows-msvc.zip" "skilltape-app-v$version-x86_64-unknown-linux-gnu.deb" "skilltape-app-v$version-aarch64-apple-darwin.zip"; do
+            test -s "$file"
+            test -s "${file%.*}.source.json"
+          done
           archives=(skilltape-*)
           if [[ "${#archives[@]}" -eq 0 || "${archives[0]}" == "skilltape-*" ]]; then
             echo "no release archives found" >&2

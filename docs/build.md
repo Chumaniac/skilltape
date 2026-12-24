@@ -1,6 +1,22 @@
-# 构建 SkillTape 的 Mac 应用
+# 构建 SkillTape 桌面应用
 
-Mac 桌面应用适用于 Apple 芯片。Windows 和 Linux 提供命令行与本机控制台。Windows 可录制、编译、检查和导出，重放与验证需要 macOS 或 Linux。 [查看各平台下载](https://github.com/Chumaniac/skilltape/releases/latest)
+Mac 桌面应用适用于 Apple 芯片。Windows x64 和 Ubuntu 24.04 amd64 提供独立桌面应用。Windows 可录制、编译、检查和导出，重放与验证需要 macOS 或 Linux。 [查看各平台下载](https://github.com/Chumaniac/skilltape/releases/latest)
+
+## Windows 和 Linux
+
+在对应的 x64 系统上，从同一次干净提交开始构建。需要 Node.js 24、Python 3.12、Rust 和 curl。Ubuntu 还需要 dpkg-deb。
+
+```bash
+npm ci --prefix apps/skilltape-console
+npm ci --prefix desktop/shell --ignore-scripts
+npm --prefix apps/skilltape-console run build
+cargo build --locked --release -p skilltape-cli -p skilltape-console-api
+python scripts/package_desktop.py --binary-dir target/release --output-dir release
+```
+
+打包脚本校验 Electron 发行文件及本机组件的版本和来源。生成的 Windows ZIP 需完整解压。Ubuntu 安装 DEB 后从应用菜单启动。命令行压缩包继续单独提供。
+
+## Mac
 
 下面介绍如何从源码组装 Apple 芯片版应用。请在仓库根目录操作，构建 Mac 程序需安装 Xcode Command Line Tools。打包时请使用新的空白工作区，不要带入个人数据。
 
