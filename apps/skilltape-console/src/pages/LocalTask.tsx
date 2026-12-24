@@ -1,3 +1,4 @@
+import { nativeWorkspace } from '../desktop'
 import { download } from '../download'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editorRows, example, inventoryChanges, changeCsv, itemCell, reconcile, validQuantity, validItem, type Request } from "../reconcile";
@@ -14,7 +15,6 @@ type Result = ReturnType<typeof reconcile>;
 type CsvSource = { request: Request; lines: number[] };
 type Saved = { id: string; at: string; input: Request; result: Result; csvLines?: number[] };
 const key = "skilltape.local-reconciliation.v1";
-const nativeWorkspace = () => typeof window !== "undefined" && (window as Window & { __NATIVE_WORKSPACE__?: boolean }).__NATIVE_WORKSPACE__ === true;
 // Native saves survive application restarts; browser retention remains session-only.
 const savedStorage = () => nativeWorkspace() ? localStorage : sessionStorage;
 function read() {

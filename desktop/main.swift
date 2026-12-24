@@ -381,6 +381,14 @@ final class DesktopApplication: NSObject, NSApplicationDelegate, NSWindowDelegat
       decisionHandler(.cancel)
       return
     }
+    if navigationAction.navigationType == .linkActivated, navigationAction.sourceFrame.isMainFrame,
+      url.scheme == "http", url.host == "127.0.0.1", url.port == origin?.port,
+      url.path == "/open-workspace", configuration.workspaceSelectable == true
+    {
+      decisionHandler(.cancel)
+      chooseWorkspace()
+      return
+    }
     if (url.scheme == "http" && url.host == "127.0.0.1" && url.port == origin?.port)
       || url.scheme == "blob" || url.absoluteString == "about:blank"
       || (url.absoluteString == "about:srcdoc"

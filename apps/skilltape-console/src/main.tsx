@@ -1,3 +1,4 @@
+import { nativeWorkspace, shortcut } from './desktop'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -41,8 +42,7 @@ function readOffset(value: string | null): number {
 }
 
 function readRoute(): RouteState {
-  const native = (window as Window & { __NATIVE_WORKSPACE__?: boolean }).__NATIVE_WORKSPACE__ === true
-  const hash = window.location.hash.replace(/^#/, '') || (native ? 'task' : 'timeline')
+  const hash = window.location.hash.replace(/^#/, '') || (nativeWorkspace() ? 'task' : 'timeline')
   const [pageValue, query] = hash.split('?')
   const page: PageKey =
     pageValue === 'compare' || pageValue === 'task' || pageValue === 'timeline' || pageValue === 'compile' || pageValue === 'permissions' || pageValue === 'receipt' || pageValue === 'export' || pageValue === 'deliveries' || pageValue === 'batch'
@@ -167,7 +167,7 @@ function App() {
         </a>
         <div className="page-lookup">
           <input className="page-filter" ref={pageSearch} type="search" aria-label="查找页面" aria-keyshortcuts="Meta+k Control+k" placeholder="查找页面" value={filter} onChange={e=>setFilter(e.target.value)} />
-          {!filter && <kbd aria-hidden="true">{'__NATIVE_WORKSPACE__' in window ? '⌘ K' : 'Ctrl K'}</kbd>}
+          {!filter && <kbd aria-hidden="true">{shortcut('K')}</kbd>}
         </div>
         <nav aria-label="控制台导航">
           <p className="nav-label">本机工具</p>

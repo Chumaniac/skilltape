@@ -16,3 +16,5 @@ __pycache__/
 .swiftpm/
 
 /apps/skilltape-console/dist-demo/
+
+/desktop/shell/node_modules/

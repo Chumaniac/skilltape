@@ -1,3 +1,4 @@
+import { nativeWorkspace, shortcut } from '../desktop'
 import { useEffect, useState } from 'react'
 
 import { formatDate, formatEventPayload, formatNumber, getTapeEvents, getTapes, getWorkspaces } from '../api'
@@ -72,8 +73,11 @@ export function TimelinePage({ tapeId, tapeOffset = 0, eventOffset = 0 }: Timeli
           </div>
           <div>
             <h2>暂无采集记录</h2>
-            <p>{'__NATIVE_WORKSPACE__' in window && <>用 <kbd>⌘ O</kbd> 打开已有工作目录，或</>}运行 <code>skilltape capture</code> 创建第一份脱敏记录。</p>
-            <button type="button" className="tape-refresh" onClick={()=>setReload(value=>value+1)}>刷新时间线</button>
+            <p>{nativeWorkspace() && '已有记录？选择包含 .skilltape 的目录。'}运行 <code>skilltape capture</code> 可以创建第一份脱敏记录。</p>
+            <div className="timeline-actions">
+              {nativeWorkspace() && <a className="button button-primary" href="/open-workspace">打开工作目录 <kbd>{shortcut('O')}</kbd></a>}
+              <button type="button" className="tape-refresh" onClick={()=>setReload(value=>value+1)}>刷新时间线</button>
+            </div>
           </div>
         </div>
         <h2 className="local-start-title">也可以直接使用本机工具</h2>
