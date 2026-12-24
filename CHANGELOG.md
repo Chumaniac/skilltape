@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.1 — 2026-12-24
+
+- Jump to changes by line number in short logs. Mark each difference as read and move to the next unread change on desktop and in the browser. Starting a new comparison clears the reading progress.
+
 ## 0.6.0 — 2026-12-24
 
 - Open SkillTape in its own desktop window on Windows x64 and Linux amd64. The new hosts share the Mac timeline, log comparison and inventory workspace.
