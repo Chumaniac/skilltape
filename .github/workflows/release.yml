@@ -91,7 +91,7 @@ jobs:
             target: x86_64-unknown-linux-gnu
           - os: macos-15-intel
             target: x86_64-apple-darwin
-          - os: macos-15
+          - os: macos-26
             target: aarch64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -209,6 +209,9 @@ jobs:
           python3 desktop/prepare_runtime.py --binary-dir "target/${{ matrix.target }}/release" --output "$runtime"
           python3 desktop/build_app.py --runtime "$runtime" --output "$apps"
           codesign --verify --deep --strict "$apps/SkillTape.app"
+          # The builder OS must not raise the public application's minimum OS.
+          test "$(uname -m)" = arm64
+          test "$(plutil -extract LSMinimumSystemVersion raw "$apps/SkillTape.app/Contents/Info.plist")" = 13.0
           "$apps/SkillTape.app/Contents/MacOS/Workspace" --smoke-check "$RUNNER_TEMP/app-smoke.json" --snapshot "$RUNNER_TEMP/app-smoke.png" --width 390
           python3 -c 'import json,sys; result=json.load(open(sys.argv[1])); assert result.get("success") is True, result' "$RUNNER_TEMP/app-smoke.json"
           ditto -c -k --sequesterRsrc --keepParent "$apps/SkillTape.app" "release/skilltape-app-v${{ needs.prepare.outputs.version }}-${{ matrix.target }}.zip"
