@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.3 — 2026-12-29
 
 - Pin all matching changes across pages in one step. Undo the latest batch without losing earlier review markers.
 
