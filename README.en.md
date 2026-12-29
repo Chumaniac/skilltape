@@ -14,6 +14,8 @@ Turn a real local workflow into a reviewable Agent Skill you can replay and veri
 
 Select **编辑原文** (Edit text), paste both logs, then select **对比输出** (Compare output). Use Back and Forward to switch between the log and inventory tools without losing edits. Text stays on the page. Share the line numbers of matching changes without including log text or search terms. Jump to a change using the original line number in either output. Full JSON reports still include both sides of each change.
 
+In the browser, search one or both outputs and pin all matches across pages. Undo the last batch to keep earlier pins. Changing a pin manually ends batch undo. The marked-line export contains only source line numbers.
+
 ## Downloads · v0.6.2
 
 | System | Download |
