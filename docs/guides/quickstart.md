@@ -4,6 +4,10 @@ SkillTape turns a local command into a reviewable Skill, then produces a
 Receipt from an isolated replay. The first result is local: it needs no account,
 API key, model provider, or configuration file.
 
+## Compare logs in the browser
+
+[Open the log comparison](https://chumaniac.github.io/skilltape/#compare), paste two logs and search for an error message. Pin all matches to add every matching change to your review, even on other pages. You can undo the latest batch until you change another pin. Export marked line numbers to share locations without sharing the logs. Comparing different inputs clears the pins.
+
 ## What you will get
 
 You will Capture `/bin/echo`, Compile it into a Skill, run strict Lint, and

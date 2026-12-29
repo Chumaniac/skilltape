@@ -75,6 +75,7 @@ export function OutputDesk() {
   const [review, setReview] = useState(() => ({ flags: new Uint8Array(runs.length), count: 0 }))
   // Review pins are scoped to this pair of logs, never written to storage.
   const [pins, setPins] = useState<number[]>([])
+  const [beforeBatch, setBeforeBatch] = useState<number[] | null>(null)
   function insertionPoint(target: number) {
     let low = 0, high = pins.length
     while (low < high) {
@@ -90,6 +91,7 @@ export function OutputDesk() {
     const next = pins.slice()
     if (pinned) next.splice(pinPosition, 1)
     else next.splice(pinPosition, 0, index)
+    setBeforeBatch(null)
     setPins(next)
   }
   function markCurrent() {
@@ -121,6 +123,27 @@ export function OutputDesk() {
   }
   const [scope, setScope] = useState<SearchScope>('both')
   const hits = useMemo(() => searchChanges(runs, keyword, scope), [runs, keyword, scope])
+  const canPinMatches = useMemo(() => {
+    let cursor = 0
+    for (const hit of hits) {
+      while (pins[cursor] < hit) cursor++
+      if (pins[cursor] !== hit) return true
+    }
+    return false
+  }, [hits, pins])
+  function pinMatches() {
+    // Both lists are sorted by source position. Keep just one undo snapshot.
+    const merged: number[] = []
+    let cursor = 0
+    for (const hit of hits) {
+      while (pins[cursor] < hit) merged.push(pins[cursor++])
+      if (pins[cursor] === hit) cursor++
+      merged.push(hit)
+    }
+    while (cursor < pins.length) merged.push(pins[cursor++])
+    setBeforeBatch(pins)
+    setPins(merged)
+  }
   const position = hitPosition(hits, index)
   function find(direction: 1 | -1) {
     const target = nextHit(hits, index, direction)
@@ -198,6 +221,7 @@ export function OutputDesk() {
       setReturnHint('两份原文未变，已保留阅读进度和标记')
       return
     }
+    setBeforeBatch(null)
     setPins([])
     const next = alignedOutput(left, right)
     // A row number is not an identity. Only restore an unambiguous pair.
@@ -545,6 +569,8 @@ export function OutputDesk() {
           title="在所有差异中循环定位，不限搜索结果">下一处未读 →</button>
         {visible.includes(change.number - 1) && <button type="button" className="review-pin" aria-pressed={pinned}
           onClick={togglePin} title="单独标出需要和同事确认的行，重新对比不同内容时清空">{pinned ? '★ 移出待核对' : '☆ 待核对'}</button>}
+        {keyword && <button type="button" disabled={!canPinMatches}
+          title="将所有页的匹配项加入待核对，保留原有标记" onClick={pinMatches}>标记全部匹配</button>}
         {pins.length > 0 && <div className="pin-strip" role="group" aria-label="已标记的差异">
           <strong role="status">待核对 {pins.length} 处</strong>
           <div className="pin-jumps">
@@ -553,6 +579,10 @@ export function OutputDesk() {
           </div>
           <button type="button" title="仅包含两侧行号，不含日志正文和文件名"
             onClick={() => download(lineIndex(comparison, pins), 'skilltape-review-lines.json')}>导出标记行号 ↓</button>
+          {beforeBatch && <button type="button" onClick={() => {
+            setPins(beforeBatch)
+            setBeforeBatch(null)
+          }}>撤销批量标记</button>}
           <small>不含原文 · 更换日志后清空</small>
         </div>}
       </div>}

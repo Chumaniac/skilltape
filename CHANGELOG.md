@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pin all matching changes across pages in one step. Undo the latest batch without losing earlier review markers.
+
 ## 0.6.2 — 2026-12-24
 
 - Mark differences for follow-up on desktop and in the browser. Jump between markers and export the selected line numbers without including log contents.
