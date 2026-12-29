@@ -136,7 +136,8 @@ async fn cancellation_sends_sigint_and_cleans_up_descendants() {
                 concat!(
                     "trap 'printf SIGINT > \"$1\"; exit 130' INT; ",
                     "/bin/sh -c 'trap \"\" INT TERM; /bin/sleep 10' & ",
-                    "echo $! > \"$2\"; wait"
+                    // A redirect creates an empty file before echo writes the PID.
+                    "echo $! > \"$2.tmp\" && /bin/mv \"$2.tmp\" \"$2\"; wait"
                 )
                 .to_owned(),
                 "capture-test".to_owned(),
