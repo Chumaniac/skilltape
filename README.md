@@ -12,16 +12,16 @@
 
 网页只在当前页面处理文本。录制命令、查看退出状态要用本机版。重放和验证需要 macOS 或 Linux。
 
-## 下载 · v0.6.3
+## 下载 · v0.6.4
 
 | 系统 | 下载 |
 | --- | --- |
-| Windows x64 | [桌面应用 · ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/skilltape-app-v0.6.3-x86_64-pc-windows-msvc.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/skilltape-v0.6.3-x86_64-pc-windows-msvc.zip) |
-| macOS · Apple 芯片 | [桌面应用](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/skilltape-app-v0.6.3-aarch64-apple-darwin.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/skilltape-v0.6.3-aarch64-apple-darwin.tar.gz) |
-| macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/skilltape-v0.6.3-x86_64-apple-darwin.tar.gz) |
-| Linux x64 | [桌面应用 · DEB](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/skilltape-app-v0.6.3-x86_64-unknown-linux-gnu.deb) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/skilltape-v0.6.3-x86_64-unknown-linux-gnu.tar.gz) |
+| Windows x64 | [桌面应用 · ZIP](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/skilltape-app-v0.6.4-x86_64-pc-windows-msvc.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/skilltape-v0.6.4-x86_64-pc-windows-msvc.zip) |
+| macOS · Apple 芯片 | [桌面应用](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/skilltape-app-v0.6.4-aarch64-apple-darwin.zip) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/skilltape-v0.6.4-aarch64-apple-darwin.tar.gz) |
+| macOS · Intel | [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/skilltape-v0.6.4-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [桌面应用 · DEB](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/skilltape-app-v0.6.4-x86_64-unknown-linux-gnu.deb) · [命令行](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/skilltape-v0.6.4-x86_64-unknown-linux-gnu.tar.gz) |
 
-Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.6.3/checksums.txt)
+Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/installation.md) · [文件校验](https://github.com/Chumaniac/skilltape/releases/download/v0.6.4/checksums.txt)
 
 ## 找出两次运行的差别
 
@@ -30,6 +30,8 @@ Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/ins
 3. 收到行号的人打开相同的日志，在「按行号定位」里选择上次或本次输出，输入行号即可查看。
 
 遇到需要复查的差异，点「☆ 待核对」。用「上一标记」和「下一标记」来回定位，点「导出标记行号」只保存这几处的前后行号。换一组日志重新对比时，已读状态和标记都会清空。
+
+在网页或桌面打开两份日志，点「保存审阅进度」。下次在同一顺序的日志中点「载入进度」，先核对新增的已读和待核对数量，再决定是否合并。保留现有标记，重复导入不会重复计数。文件包含日志内容的 SHA-256 摘要和标记，不包含日志原文、搜索词或文件名。
 
 切换「对比输出」和「核对数量」后，可用浏览器的前进和后退返回刚才的工具，已输入的内容会保留到刷新或关闭页面。
 
@@ -62,7 +64,7 @@ Windows 支持录制、编译、检查和导出。[安装说明](docs/guides/ins
 不需要账号、密钥或环境变量。
 
 1. 在[在线页面](https://chumaniac.github.io/skilltape/#inventory)填好数量，点击「计算差异」，再展开「更多下载选项」，选择「导出输入 JSON」，下载 `request.json`。
-2. 在 macOS 或 Linux 上按[安装指南](docs/guides/installation.md)安装 [v0.6.3 命令行工具](https://github.com/Chumaniac/skilltape/releases/tag/v0.6.3)。Windows 支持[创建和导出技能](docs/guides/quickstart.md#windows-create-and-export-a-skill)，暂不支持下面的重放步骤。
+2. 在 macOS 或 Linux 上按[安装指南](docs/guides/installation.md)安装 [v0.6.4 命令行工具](https://github.com/Chumaniac/skilltape/releases/tag/v0.6.4)。Windows 支持[创建和导出技能](docs/guides/quickstart.md#windows-create-and-export-a-skill)，暂不支持下面的重放步骤。
 3. 确认文件在「下载」文件夹里。如果浏览器改了文件名或保存位置，请修改 `--request` 后面的路径。
 
 ```sh
