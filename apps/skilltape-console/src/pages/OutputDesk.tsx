@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState }
 import { example, reconcile } from '../reconcile'
 import { alignedOutput, searchChanges, nextHit, changeReport, lineIndex, findChange, hitPosition, type SearchScope } from '../output'
 import { download } from '../download'
+import { ReviewTransfer } from './ReviewTransfer'
 import '../output.css'
 
 function runSample(received: number) {
@@ -571,6 +572,11 @@ export function OutputDesk() {
           onClick={togglePin} title="单独标出需要和同事确认的行，重新对比不同内容时清空">{pinned ? '★ 移出待核对' : '☆ 待核对'}</button>}
         {keyword && <button type="button" disabled={!canPinMatches}
           title="将所有页的匹配项加入待核对，保留原有标记" onClick={pinMatches}>标记全部匹配</button>}
+        <ReviewTransfer pair={comparison} flags={review.flags} pins={pins} apply={(next, count) => {
+          setReview({ flags: next.flags, count })
+          setPins(next.pins)
+          setBeforeBatch(null)
+        }} />
         {pins.length > 0 && <div className="pin-strip" role="group" aria-label="已标记的差异">
           <strong role="status">待核对 {pins.length} 处</strong>
           <div className="pin-jumps">

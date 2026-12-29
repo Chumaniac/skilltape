@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 — 2026-12-30
+
+- Save read markers and follow-up pins in a portable review file. Preview and merge progress only against the same ordered pair of logs. The file excludes log text, search terms and filenames.
+
 ## 0.6.3 — 2026-12-29
 
 - Pin all matching changes across pages in one step. Undo the latest batch without losing earlier review markers.
