@@ -47,6 +47,17 @@ class WorkspaceBackupTests(unittest.TestCase):
         self.assertEqual((stage / 'artifacts' / 'output.csv').read_bytes(), b'one')
         self.assertNotIn('output.csv', json.dumps(second))
 
+    def test_stage_report_accepts_only_a_direct_child_of_the_selected_parent(self):
+        nested = self.source / '.skilltape-delivery-nested'
+        nested.mkdir()
+        with self.assertRaises(backup.WorkspaceBackupError):
+            backup.delivery_status(nested)
+        with self.assertRaises(backup.WorkspaceBackupError):
+            backup.delivery_status(self.source / '..' / '.skilltape-delivery-nested')
+        direct = self.root / '.skilltape-delivery-local'
+        direct.mkdir()
+        self.assertEqual(backup.delivery_status(direct.name)['status'], 'incomplete')
+
     def test_stage_report_rejects_unrelated_directories_and_links(self):
         with self.assertRaises(backup.WorkspaceBackupError):
             backup.delivery_status(self.source)

@@ -88,8 +88,11 @@ def _inventory(root):
 
 def delivery_status(stage):
     """Report retained staging metadata only. Never read payloads or infer success."""
-    path = Path(stage).absolute()
-    if not path.name.startswith('.skilltape-delivery-') or path.is_symlink() or _root(path) != path:
+    requested = Path(stage).absolute()
+    if requested.parent != Path.cwd() or not requested.name.startswith('.skilltape-delivery-'):
+        raise WorkspaceBackupError('EXPECTED_LOCAL_DELIVERY_STAGE')
+    path = _root(requested)
+    if path != requested:
         raise WorkspaceBackupError('EXPECTED_LOCAL_DELIVERY_STAGE')
     entries = _inventory(path)
     files = {name: info.st_size for name, (kind, info) in entries.items() if kind == 'file'}
