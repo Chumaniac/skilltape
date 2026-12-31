@@ -25,6 +25,12 @@ these checks do not freeze files against another process changing them.
 
 These limits are included in the v0.2.3 packages.
 
+The Console also validates a saved Run stream before sending its first event.
+The 16 MiB and 100,000-event limits include entries skipped by `Last-Event-ID`.
+The reader processes one line at a time and keeps the requested JSON in batches
+of up to 256 events until the client drains or closes the response. A slow
+reader can still retain all requested batches within the replay admission limit.
+
 ## Replay artifact I/O in current source
 
 Current unreleased source applies shared ceilings of 10,000 entries, depth 64,
