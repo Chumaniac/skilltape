@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5 — 2026-12-31
+
+- [Reviewed changes since v0.6.4](https://github.com/Chumaniac/skilltape/compare/v0.6.4...v0.6.5).
+
 ## 0.6.4 — 2026-12-30
 
 - Save read markers and follow-up pins in a portable review file. Preview and merge progress only against the same ordered pair of logs. The file excludes log text, search terms and filenames.
