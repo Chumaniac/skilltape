@@ -565,35 +565,54 @@ async fn run_events(
     .map_err(|_| busy())?
     .map_err(|_| ApiError::Internal)?;
     drop(waiter);
-    let ((output, admission), _permit) = inspect(permit, move || {
-        let mut output = Vec::new();
+    let ((batches, terminal, admission), _permit) = inspect(permit, move || {
+        // Validate through EOF before returning HTTP 200. Retain compact JSON in
+        // batches and release each batch as it drains, without prebuilding SSE frames.
+        const BATCH: usize = 256;
+        let mut batches = Vec::new();
+        let mut batch = Vec::new();
         let last_sequence = state
             .model
             .visit_run_events(&run_id, last_event_id, |event| {
-                output.push(Ok(Event::default()
-                    .id(event.sequence.to_string())
-                    .event("run")
-                    .data(event.document.to_string())));
+                batch.push((event.sequence, event.document.to_string().into_boxed_str()));
+                if batch.len() == BATCH {
+                    batches.push(std::mem::take(&mut batch));
+                }
             })?;
-
-        let terminal_sequence = last_sequence.map_or(0, |sequence| sequence.saturating_add(1));
-        if last_event_id.is_none_or(|last| last < terminal_sequence) {
-            let terminal = json!({
-                "schema": "skilltape.dev/run-events/v1",
-                "status": "complete",
-                "last_sequence": last_sequence,
-            });
-            output.push(Ok(Event::default()
-                .id(terminal_sequence.to_string())
-                .event("end")
-                .data(terminal.to_string())));
+        if !batch.is_empty() {
+            batches.push(batch);
         }
-        Ok((output, admission))
+        let terminal_sequence = match last_sequence {
+            None => 0,
+            Some(last) => last.checked_add(1).ok_or(ReadModelError::InvalidDocument)?,
+        };
+        let terminal = last_event_id
+            .is_none_or(|last| last < terminal_sequence)
+            .then(|| {
+                Event::default()
+                    .id(terminal_sequence.to_string())
+                    .event("end")
+                    .data(
+                        json!({
+                            "schema": "skilltape.dev/run-events/v1",
+                            "status": "complete",
+                            "last_sequence": last_sequence,
+                        })
+                        .to_string(),
+                    )
+            });
+        Ok((batches, terminal, admission))
     })
     .await?;
-    // Retain admission until the client drains or drops the buffered replay.
-    Ok(Sse::new(iter(output.into_iter().inspect(move |_| {
+    let events = batches.into_iter().flatten().map(|(sequence, payload)| {
+        Event::default()
+            .id(sequence.to_string())
+            .event("run")
+            .data(payload)
+    });
+    Ok(Sse::new(iter(events.chain(terminal).map(move |event| {
         let _keep_slot = &admission;
+        Ok(event)
     }))))
 }
 

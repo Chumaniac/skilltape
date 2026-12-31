@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::{self, Read};
+use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -941,6 +941,23 @@ impl ConsoleReadModel {
         limit: u64,
         accept: impl FnOnce(&fs::Metadata) -> bool,
     ) -> Result<(Vec<u8>, fs::Metadata), ReadModelError> {
+        let (file, metadata) = self.open_bounded_file(path, limit)?;
+        if !accept(&metadata) {
+            return Err(ReadModelError::UnsafePath);
+        }
+        let mut bytes = Vec::new();
+        file.take(limit + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > limit {
+            return Err(ReadModelError::InvalidDocument);
+        }
+        Ok((bytes, metadata))
+    }
+
+    fn open_bounded_file(
+        &self,
+        path: &Path,
+        limit: u64,
+    ) -> Result<(fs::File, fs::Metadata), ReadModelError> {
         self.ensure_safe_path(path)?;
         let mut options = fs::OpenOptions::new();
         options.read(true);
@@ -957,15 +974,7 @@ impl ConsoleReadModel {
         if !metadata.is_file() || metadata.len() > limit {
             return Err(ReadModelError::InvalidDocument);
         }
-        if !accept(&metadata) {
-            return Err(ReadModelError::UnsafePath);
-        }
-        let mut bytes = Vec::new();
-        file.take(limit + 1).read_to_end(&mut bytes)?;
-        if bytes.len() as u64 > limit {
-            return Err(ReadModelError::InvalidDocument);
-        }
-        Ok((bytes, metadata))
+        Ok((file, metadata))
     }
 
     pub fn run_events(
@@ -993,15 +1002,33 @@ impl ConsoleReadModel {
             .storage_child("runs")?
             .join(run_id)
             .join("events.jsonl");
-        let bytes = self.bounded_stored_file(&path, MAX_EVENT_BYTES)?;
-        let text = std::str::from_utf8(&bytes).map_err(|_| ReadModelError::InvalidDocument)?;
+        let (file, metadata) = self.open_bounded_file(&path, MAX_EVENT_BYTES)?;
+        let mut reader = BufReader::new(file.take(metadata.len() + 1));
+        let mut bytes = 0;
+        let mut count = 0;
         let mut previous = None;
-        for line in text.lines() {
-            if line.trim().is_empty() {
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            let read = reader.read_until(b'\n', &mut line)?;
+            if read == 0 {
+                break;
+            }
+            bytes += read as u64;
+            if bytes > metadata.len() {
+                return Err(ReadModelError::InvalidDocument);
+            }
+            let text = std::str::from_utf8(&line).map_err(|_| ReadModelError::InvalidDocument)?;
+            if text.trim().is_empty() {
                 continue;
             }
+            // Apply the same bound even to entries skipped by Last-Event-ID.
+            count += 1;
+            if count > MAX_TAPE_EVENTS {
+                return Err(ReadModelError::InvalidDocument);
+            }
             let document: Value =
-                serde_json::from_str(line).map_err(|_| ReadModelError::InvalidDocument)?;
+                serde_json::from_str(text).map_err(|_| ReadModelError::InvalidDocument)?;
             let sequence = document
                 .get("sequence")
                 .and_then(Value::as_u64)
@@ -1013,6 +1040,9 @@ impl ConsoleReadModel {
             if last_event_id.is_none_or(|last| sequence > last) {
                 visit(StoredRunEvent { sequence, document });
             }
+        }
+        if bytes != metadata.len() {
+            return Err(ReadModelError::InvalidDocument);
         }
         Ok(previous)
     }

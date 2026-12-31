@@ -1188,3 +1188,47 @@ async fn tape_pages_sort_by_storage_id_without_counting_regular_files() {
     assert_eq!(data["total"], 4);
     assert_eq!(data["next_offset"], 3);
 }
+
+#[tokio::test]
+async fn run_replay_rejects_invalid_tail_and_excess_even_when_resuming() {
+    let (_temp, root) = fixture();
+    let path = root.join(".skilltape/runs/run-a/events.jsonl");
+    let route = "/api/v1/runs/run-a/events";
+    let mut data = String::new();
+    for seq in 0..100_000 {
+        data.push_str(&format!("{{\"sequence\":{seq}}}\n"));
+    }
+    fs::write(&path, &data).unwrap();
+    let headers = [("Last-Event-ID", "99998")];
+    let (status, body, _) = request(&root, route, &headers).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body.matches("event: run").count(), 1);
+    assert!(body.contains("id: 100000\n"));
+    for tail in ["{\"sequence\":100000}\n", "{", "{\"sequence\":1}\n"] {
+        fs::write(&path, format!("{data}{tail}")).unwrap();
+        let (status, body, _) = request(&root, route, &headers).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(!body.contains("event: run"));
+    }
+}
+
+#[tokio::test]
+async fn run_replay_has_no_gaps_across_batches_or_after_terminal_cursor() {
+    let (_temp, root) = fixture();
+    let path = root.join(".skilltape/runs/run-a/events.jsonl");
+    let route = "/api/v1/runs/run-a/events";
+    let data: String = (0..600)
+        .map(|seq| format!("{{\"sequence\":{seq}}}\r\n\n"))
+        .collect();
+    fs::write(&path, data).unwrap();
+    let (status, body, _) = request(&root, route, &[("Last-Event-ID", "2")]).await;
+    assert_eq!(status, StatusCode::OK);
+    let ids: Vec<_> = body
+        .lines()
+        .filter_map(|s| s.strip_prefix("id: "))
+        .map(|s| s.parse::<u64>().unwrap())
+        .collect();
+    assert_eq!(ids, (3..=600).collect::<Vec<_>>());
+    let (_, body, _) = request(&root, route, &[("Last-Event-ID", "600")]).await;
+    assert!(!body.contains("event:"));
+}
