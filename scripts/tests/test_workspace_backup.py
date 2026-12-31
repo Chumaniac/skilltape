@@ -29,6 +29,48 @@ class WorkspaceBackupTests(unittest.TestCase):
         os.chdir(self.previous_cwd)
         self.directory.cleanup()
 
+    def test_interrupted_delivery_is_read_only_even_when_both_metadata_files_exist(self):
+        stage = self.root / '.skilltape-delivery-demo'
+        stage.mkdir()
+        (stage / 'artifacts').mkdir()
+        (stage / 'artifacts' / 'output.csv').write_bytes(b'one')
+        (stage / 'receipt.json').write_bytes(b'{}')
+        first = backup.delivery_status(stage)
+        self.assertEqual(first['status'], 'incomplete')
+        self.assertEqual(first['bytes'], 5)
+        self.assertTrue(first['receiptPresent'])
+        self.assertFalse(first['manifestPresent'])
+        (stage / 'delivery.json').write_bytes(b'{}')
+        second = backup.delivery_status(stage)
+        self.assertEqual(second['status'], 'staged-unverified')
+        self.assertEqual(second['bytes'], 7)
+        self.assertEqual((stage / 'artifacts' / 'output.csv').read_bytes(), b'one')
+        self.assertNotIn('output.csv', json.dumps(second))
+
+    def test_stage_report_accepts_only_a_direct_child_of_the_selected_parent(self):
+        nested = self.source / '.skilltape-delivery-nested'
+        nested.mkdir()
+        with self.assertRaises(backup.WorkspaceBackupError):
+            backup.delivery_status(nested)
+        with self.assertRaises(backup.WorkspaceBackupError):
+            backup.delivery_status(self.source / '..' / '.skilltape-delivery-nested')
+        direct = self.root / '.skilltape-delivery-local'
+        direct.mkdir()
+        self.assertEqual(backup.delivery_status(direct.name)['status'], 'incomplete')
+
+    def test_stage_report_rejects_unrelated_directories_and_links(self):
+        with self.assertRaises(backup.WorkspaceBackupError):
+            backup.delivery_status(self.source)
+        stage = self.root / '.skilltape-delivery-demo'
+        stage.mkdir()
+        (stage / 'receipt.json').symlink_to(self.source / '清单.csv')
+        with self.assertRaises(backup.WorkspaceBackupError):
+            backup.delivery_status(stage)
+        linked = self.root / '.skilltape-delivery-linked'
+        linked.symlink_to(stage, target_is_directory=True)
+        with self.assertRaises(backup.WorkspaceBackupError):
+            backup.delivery_status(linked)
+
     def create(self):
         return backup.backup(self.source, self.saved, stopped=True)
 

@@ -86,6 +86,25 @@ def _inventory(root):
     return result
 
 
+def delivery_status(stage):
+    """Report retained staging metadata only. Never read payloads or infer success."""
+    requested = Path(stage).absolute()
+    if requested.parent != Path.cwd() or not requested.name.startswith('.skilltape-delivery-'):
+        raise WorkspaceBackupError('EXPECTED_LOCAL_DELIVERY_STAGE')
+    path = _root(requested)
+    if path != requested:
+        raise WorkspaceBackupError('EXPECTED_LOCAL_DELIVERY_STAGE')
+    entries = _inventory(path)
+    files = {name: info.st_size for name, (kind, info) in entries.items() if kind == 'file'}
+    receipt = 'receipt.json' in files
+    manifest = 'delivery.json' in files
+    assembled = receipt and manifest and entries.get('artifacts', (None,))[0] == 'directory'
+    return {'status': 'staged-unverified' if assembled else 'incomplete',
+            'receiptPresent': receipt, 'manifestPresent': manifest,
+            'files': len(files), 'bytes': sum(files.values()),
+            'next': 'Preserve the stage and original receipt. Verify the delivery before any manual cleanup.'}
+
+
 def _sync_directory(path):
     if os.name == 'nt':
         return  # Node/stdlib do not provide equivalent directory flushing on Windows.
@@ -323,6 +342,8 @@ def main():
     create.add_argument('--stopped', action='store_true', help='Confirm the owning app and all tasks have stopped')
     verify = commands.add_parser('check')
     verify.add_argument('--backup', type=Path, required=True)
+    stage = commands.add_parser('delivery-status', help='Inspect one stopped, retained delivery stage without modifying it')
+    stage.add_argument('--stage', type=Path, required=True)
     recover = commands.add_parser('restore')
     recover.add_argument('--backup', type=Path, required=True)
     recover.add_argument('--output', type=Path, required=True)
@@ -330,6 +351,8 @@ def main():
     try:
         if args.command == 'backup':
             result = backup(args.source, args.output, stopped=args.stopped)
+        elif args.command == 'delivery-status':
+            result = delivery_status(args.stage)
         elif args.command == 'check':
             data = check(args.backup)
             result = {'status': 'verified', 'entries': len(data['entries']), 'bytes': data['totalBytes']}

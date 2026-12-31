@@ -1,8 +1,9 @@
 # Verified multi-organization delivery
 
-Status: source catalog example, 2026-10-10. SkillTape binary behavior remains
-source0.2.2; the composite consumer needs SkillSync source0.1.6. Existing public
-SkillTape0.2.1, SkillSync GitHub0.1.4 and npm0.1.0 assets are unchanged.
+This example pairs the SkillTape v1 delivery format with the SkillSync v1
+artifact contract. Use the current source builds or the SkillSync v0.4.1
+GitHub CLI. The npm 0.1.0 CLI lacks the artifacts command. Keep the JSON
+copy in sync using the [shared contract check](https://github.com/Chumaniac/skillsync/tree/main/fixtures/product/tenant-reconciliation).
 
 Two fictional organizations both use ORDER_1. The locked local script reads
 orders and split shipments, writes stable expected.csv/allocations.csv and a
@@ -61,3 +62,20 @@ Invalid input produces one fixed failure without printing identifiers or values;
 no completed delivery is published. Existing outputs are never replaced; a rare
 filesystem write failure may leave partial files inside disposable staging.
 They are not a successful delivery or an invitation to rerun successful assets.
+
+## Interrupted delivery
+
+If assembly fails after a run, keep the original receipt and outputs. After
+the job stops, change to the parent of the retained directory and use its
+exact name with the read-only command below.
+
+```bash
+python3 /path/to/skilltape/scripts/workspace_backup.py delivery-status --stage .skilltape-delivery-EXAMPLE
+```
+
+The report counts logical bytes, not guaranteed free space. A missing
+receipt, manifest or artifacts directory shows `incomplete`. All three
+together show `staged-unverified`. Neither status means delivery succeeded.
+Preserve the directory while checking the original job and the consumer
+report. Review retention requirements and an independent recovery copy
+before considering manual cleanup. The command never deletes or reruns a job.
